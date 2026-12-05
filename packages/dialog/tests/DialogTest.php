@@ -275,4 +275,89 @@ final class DialogTest extends TestCase
         $this->assertSame(200, $r->status);
         $this->assertStringNotContainsString('<dialog', $r->body);
     }
+
+    #[Test]
+    public function dialogService_resolves_on_the_root_container_without_recursion(): void
+    {
+        $au = new Aurelia();
+        $au->register(DialogConfiguration::customize());
+        // resolving directly on the registering container must not
+        // recurse — it yields a fresh, unregistered instance each time
+        $a = $au->container->get(DialogService::class);
+        $b = $au->container->get(DialogService::class);
+        $this->assertInstanceOf(DialogService::class, $a);
+        $this->assertInstanceOf(DialogService::class, $b);
+    }
+
+    #[Test]
+    public function dialog_opened_via_createChild_renders_through_the_root_service(): void
+    {
+        $body = $this->render(ChildOpenRoot::class);
+        // the child's base settings merge into each open() call, and the
+        // dialog queues on the root service so the render task sees it
+        $this->assertStringContainsString('<dialog open="">', $body);
+        $this->assertStringContainsString('Delete <b>from-child-base</b>?', $body);
+    }
+
+    #[Test]
+    public function custom_renderer_registered_on_root_resolves_via_di(): void
+    {
+        $au = new Aurelia();
+        $au->register(DialogConfiguration::customize());
+        $au->register(RendererDep::class, CustomRenderer::class);
+        $au->app(CustomRendererRoot::class, $this->doc());
+        $body = $au->handle(new Request('GET', '/'))->body;
+        $this->assertStringContainsString('data-dep="injected-dep"', $body);
+        $this->assertStringContainsString('renderer-injected', $body);
+    }
+}
+
+#[CustomElement(name: 'child-open-root', template: '<p>main</p>')]
+final class ChildOpenRoot
+{
+    public function __construct(DialogService $dialogs)
+    {
+        $dialogs->createChild(['model' => ['item' => 'from-child-base']])
+            ->open(['component' => ConfirmDialog::class]);
+    }
+}
+
+final class RendererDep
+{
+    public string $tag = 'injected-dep';
+}
+
+final class CustomRenderer
+{
+    public function __construct(private readonly RendererDep $dep)
+    {
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    public function render(\Dom\Element $dialogHost, DialogController $controller, array $options = []): \Aurelia\Dialog\DialogDomStandard
+    {
+        $doc = $dialogHost->ownerDocument ?? throw new \LogicException('host has no document');
+        $wrapper = $doc->createElement('dialog');
+        $wrapper->setAttribute('open', '');
+        $wrapper->setAttribute('data-dep', $this->dep->tag);
+        $host = $doc->createElement('div');
+        $wrapper->appendChild($host);
+        $dialogHost->appendChild($wrapper);
+        return new \Aurelia\Dialog\DialogDomStandard($wrapper, $host, $controller, $options);
+    }
+}
+
+#[CustomElement(name: 'custom-renderer-root', template: '<p>main</p>')]
+final class CustomRendererRoot
+{
+    public function __construct(DialogService $dialogs)
+    {
+        $dialogs->open([
+            'component' => ConfirmDialog::class,
+            'model' => ['item' => 'renderer-injected'],
+            'renderer' => CustomRenderer::class,
+        ]);
+    }
 }

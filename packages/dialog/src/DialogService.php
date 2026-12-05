@@ -35,6 +35,7 @@ final class DialogService
         private readonly Container $container,
         private readonly DialogGlobalSettings $globalSettings,
         private readonly array $baseSettings = [],
+        private readonly ?DialogService $parent = null,
     ) {
     }
 
@@ -43,7 +44,7 @@ final class DialogService
      */
     public function controllers(): array
     {
-        return $this->dlgs;
+        return ($this->parent ?? $this)->dlgs;
     }
 
     /**
@@ -101,8 +102,9 @@ final class DialogService
                 : DialogOpenResult::closed($controller);
         }
 
-        $this->dlgs[] = $controller;
-        $this->pending[] = [
+        $root = $this->parent ?? $this;
+        $root->dlgs[] = $controller;
+        $root->pending[] = [
             'controller' => $controller,
             'vm' => $vm,
             'def' => $def,
@@ -118,21 +120,24 @@ final class DialogService
      */
     public function closeAll(): array
     {
+        $root = $this->parent ?? $this;
         $closed = [];
-        foreach ($this->dlgs as $controller) {
+        foreach ($root->dlgs as $controller) {
             if (!$controller->closed) {
                 $controller->cancel();
             }
             $closed[] = $controller;
         }
-        $this->dlgs = [];
-        $this->pending = [];
+        $root->dlgs = [];
+        $root->pending = [];
         return $closed;
     }
 
     /**
      * A service sharing this container with additional base settings —
-     * merged between the global settings and each `open()` call.
+     * merged between the global settings and each `open()` call. Opened
+     * dialogs queue on the root service so `DialogRenderTask` renders
+     * them.
      *
      * @param array<string, mixed> $baseSettings
      */
@@ -142,6 +147,7 @@ final class DialogService
             $this->container,
             $this->globalSettings,
             array_merge($this->baseSettings, $baseSettings),
+            $this->parent ?? $this,
         );
     }
 
@@ -153,8 +159,9 @@ final class DialogService
      */
     public function drainPending(): array
     {
-        $pending = $this->pending;
-        $this->pending = [];
+        $root = $this->parent ?? $this;
+        $pending = $root->pending;
+        $root->pending = [];
         return $pending;
     }
 }

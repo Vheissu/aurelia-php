@@ -63,7 +63,7 @@ final class DialogRenderTask
 
             $renderer = $s->renderer ?? DialogDomRendererStandard::class;
             if (is_string($renderer)) {
-                $renderer = $item['container']->has($renderer)
+                $renderer = $item['container']->has($renderer, true)
                     ? $item['container']->get($renderer)
                     : new $renderer();
             }

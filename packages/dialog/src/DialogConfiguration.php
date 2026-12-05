@@ -20,8 +20,8 @@ use Aurelia\RuntimeHtml\AppTask;
  * }));
  * ```
  *
- * - a `creating` AppTask registers a `DialogService` instance in each
- *   request container (components and `loading` hooks resolve it there),
+ * - `DialogService` is scoped so each request container shares one
+ *   instance (components and `loading` hooks resolve it there),
  * - an `activated` AppTask materialises every opened dialog into the
  *   document body after the main render.
  */
@@ -43,38 +43,24 @@ final class DialogConfiguration
                 if ($this->provider !== null) {
                     ($this->provider)($settings);
                 }
+                if ($container->has(DialogGlobalSettings::class, false)) {
+                    $container->deregister(DialogGlobalSettings::class);
+                }
+                if ($container->has(DialogService::class, false)) {
+                    $container->deregister(DialogService::class);
+                }
                 Registration::instance(DialogGlobalSettings::class, $settings)->register($container);
-                // one DialogService per request container: registered
-                // lazily where the Request instance lives (or, outside
-                // handle(), in the resolving container) so both a routed
-                // page's loading() and the render task share it
-                $container->registerResolver(DialogService::class, new class implements \Aurelia\Kernel\ResolverInterface {
-                    public function resolve(Container $handler, Container $requestor): mixed
-                    {
-                        $existing = $requestor->getResolver(DialogService::class, false);
-                        if ($existing !== null && $existing !== $this) {
-                            return $requestor->get(DialogService::class);
-                        }
-                        $target = $requestor;
-                        for ($c = $requestor; $c !== null; $c = $c->getParent()) {
-                            if ($c->has(\Aurelia\RuntimeHtml\Request::class, false)) {
-                                $target = $c;
-                                break;
-                            }
-                        }
-                        $service = new DialogService(
-                            $target,
-                            $target->get(DialogGlobalSettings::class),
-                        );
-                        Registration::instance(DialogService::class, $service)->register($target);
-                        return $service;
-                    }
-
-                    public function getFactory(Container $container): ?\Aurelia\Kernel\Factory
-                    {
-                        return null;
-                    }
-                });
+                // one DialogService per request container: the request
+                // container resolves it lazily so both a routed page's
+                // loading() and the render task share it — and sibling
+                // branches see the same instance
+                Registration::scoped(
+                    DialogService::class,
+                    static fn (Container $scope): DialogService => new DialogService(
+                        $scope,
+                        $scope->get(DialogGlobalSettings::class),
+                    ),
+                )->register($container);
                 AppTask::activated(static function (Container $requestContainer): void {
                     DialogRenderTask::run($requestContainer);
                 })->register($container);

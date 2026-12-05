@@ -368,6 +368,67 @@ class DiContainerTest extends TestCase
         $this->assertSame($resource, $found);
         $this->assertNull(DI::optionalResource('au:resource:value-converter:nope')->resolve($container, $container));
     }
+
+    #[Test]
+    public function scopedRegistrationSharesOneInstanceAcrossSiblingBranches(): void
+    {
+        $root = DI::createContainer();
+        $root->register(Registration::scoped('scoped-key', static fn (Container $scope): object => new \stdClass()));
+        $scope = $root->createChild();
+        $a = $scope->createChild()->get('scoped-key');
+        $b = $scope->createChild()->get('scoped-key');
+        $this->assertSame($a, $b);
+        $this->assertSame($a, $scope->get('scoped-key'));
+    }
+
+    #[Test]
+    public function scopedRegistrationIsolatesSeparateScopes(): void
+    {
+        $root = DI::createContainer();
+        $root->register(Registration::scoped('scoped-key', static fn (Container $scope): object => new \stdClass()));
+        $a = $root->createChild()->get('scoped-key');
+        $b = $root->createChild()->get('scoped-key');
+        $this->assertNotSame($a, $b);
+    }
+
+    #[Test]
+    public function scopedResolutionOnTheOwningContainerDoesNotRecurse(): void
+    {
+        $root = DI::createContainer();
+        $root->register(Registration::scoped('scoped-key', static fn (Container $scope): object => new \stdClass()));
+        $a = $root->get('scoped-key');
+        $b = $root->get('scoped-key');
+        // owner-level resolve returns a fresh instance each time —
+        // registering it there would merge it into an array resolver
+        $this->assertInstanceOf(\stdClass::class, $a);
+        $this->assertNotSame($a, $b);
+    }
+
+    #[Test]
+    public function diScopedRegistersClassStrings(): void
+    {
+        $root = DI::createContainer();
+        $root->register(DI::scoped(ScopedService::class));
+        $scope = $root->createChild();
+        $a = $scope->createChild()->get(ScopedService::class);
+        $b = $scope->createChild()->get(ScopedService::class);
+        $this->assertInstanceOf(ScopedService::class, $a);
+        $this->assertSame($a, $b);
+        $this->assertNotSame($a, $root->createChild()->get(ScopedService::class));
+    }
+
+    #[Test]
+    public function defaultedUnresolvableDependenciesUseTheirDefault(): void
+    {
+        // ?\Dom\Element and unregistered interfaces/abstracts must not
+        // throw — the declared default applies, via get() and invoke()
+        $container = DI::createContainer();
+        foreach ([$container->get(OptionalDeps::class), $container->invoke(OptionalDeps::class)] as $svc) {
+            $this->assertNull($svc->element);
+            $this->assertNull($svc->iface);
+            $this->assertSame('fallback', $svc->abstract);
+        }
+    }
 }
 
 class SimpleService
@@ -466,5 +527,27 @@ class SelfRegisteringService
     public static function register(Container $container): \Aurelia\Kernel\ResolverInterface
     {
         return Registration::singleton(self::class, self::class)->register($container);
+    }
+}
+
+class ScopedService
+{
+}
+
+interface NeverImplementedInterface
+{
+}
+
+abstract class NonInstantiableBase
+{
+}
+
+class OptionalDeps
+{
+    public function __construct(
+        public readonly ?\Dom\Element $element = null,
+        public readonly ?NeverImplementedInterface $iface = null,
+        public readonly string|NonInstantiableBase $abstract = 'fallback',
+    ) {
     }
 }

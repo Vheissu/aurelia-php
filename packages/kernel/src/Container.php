@@ -431,7 +431,7 @@ final class Container implements ContainerInterface, DisposableInterface
                 if ($dep->variadic) {
                     break;
                 }
-                $resolvedDeps[] = $dep->key === null ? $dep->default : $this->get($dep->key);
+                $resolvedDeps[] = $this->resolveDependency($dep);
             }
             if ($dynamicDependencies !== null) {
                 array_push($resolvedDeps, ...$dynamicDependencies);
@@ -440,6 +440,25 @@ final class Container implements ContainerInterface, DisposableInterface
         } finally {
             self::$currentContainer = $previousContainer;
         }
+    }
+
+    /**
+     * Resolve one constructor dependency. A defaulted parameter whose
+     * key is unregistered and not auto-instantiable (interface, abstract
+     * or non-class key) falls back to its default instead of throwing.
+     * @internal — shared by Factory::construct() and invoke() so both
+     * resolve parameters identically.
+     */
+    public function resolveDependency(Dependency $dep): mixed
+    {
+        if ($dep->key === null) {
+            return $dep->default;
+        }
+        if ($dep->hasDefault && is_string($dep->key) && !$this->has($dep->key, true)
+            && (!class_exists($dep->key) || !(new \ReflectionClass($dep->key))->isInstantiable())) {
+            return $dep->default;
+        }
+        return $this->get($dep->key);
     }
 
     public function hasFactory(string $key): bool

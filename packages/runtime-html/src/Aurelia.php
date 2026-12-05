@@ -136,6 +136,7 @@ final class Aurelia
         Registration::instance(Container::class, $container)->register($container);
 
         $doc = $this->resolveDocument($document);
+        Registration::instance(\Dom\HTMLDocument::class, $doc)->register($container);
         [$definition, $vmOrClass] = $this->resolveComponent($component);
         $hostEl = $this->resolveHost($doc, $definition, $host);
 
@@ -239,6 +240,7 @@ final class Aurelia
     public function renderToString(object|string $component, array $bindables = []): string
     {
         $container = $this->container->createChild();
+        Registration::instance(Container::class, $container)->register($container);
         $doc = \Dom\HTMLDocument::createEmpty();
         Registration::instance(\Dom\HTMLDocument::class, $doc)->register($container);
         [$definition, $vmOrClass] = $this->resolveComponent($component);
@@ -288,7 +290,10 @@ final class Aurelia
             return $document;
         }
         if (is_string($document)) {
-            if (is_file($document)) {
+            // inline HTML must not hit stat() — a string containing '<',
+            // a newline or a null byte can never be a file path
+            if (!str_contains($document, '<') && !str_contains($document, "\n")
+                && !str_contains($document, "\0") && is_file($document)) {
                 $document = (string) file_get_contents($document);
             }
             return \Dom\HTMLDocument::createFromString($document, LIBXML_NOERROR);

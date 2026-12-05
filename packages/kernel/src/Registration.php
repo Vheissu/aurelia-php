@@ -27,6 +27,18 @@ final class Registration
         return new Resolver($key, ResolverStrategy::Transient, $value);
     }
 
+    /**
+     * One instance per scope container — registered on the topmost
+     * container of the requestor's chain below the resolver's owner, so
+     * every branch of that scope shares it (request-scoped services).
+     *
+     * @param callable(Container, Container): mixed $factory
+     */
+    public static function scoped(mixed $key, callable $factory): ScopedResolver
+    {
+        return new ScopedResolver($key, \Closure::fromCallable($factory));
+    }
+
     /** @param callable(Container, Container, ResolverInterface): mixed $callback */
     public static function callback(mixed $key, callable $callback): Resolver
     {

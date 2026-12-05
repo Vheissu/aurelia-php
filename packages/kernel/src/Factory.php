@@ -33,9 +33,7 @@ final class Factory
                 if ($dep->variadic) {
                     break;
                 }
-                $resolvedDeps[] = $dep->key === null
-                    ? $dep->default
-                    : $container->get($dep->key);
+                $resolvedDeps[] = $container->resolveDependency($dep);
             }
             if ($dynamicDependencies !== null) {
                 array_push($resolvedDeps, ...$dynamicDependencies);

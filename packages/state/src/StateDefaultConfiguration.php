@@ -44,75 +44,31 @@ final class StateDefaultConfiguration implements RegistryInterface
     {
         $defs = $this->storeDefs;
 
-        $container->registerResolver(StoreRegistry::class, new class ($defs) implements \Aurelia\Kernel\ResolverInterface {
-            /** @param array<string, array{0: mixed, 1: array<int|string, \Closure>}> $defs */
-            public function __construct(private readonly array $defs)
-            {
-            }
+        if ($container->has(StoreRegistry::class, false)) {
+            $container->deregister(StoreRegistry::class);
+        }
+        if ($container->has(Store::class, false)) {
+            $container->deregister(Store::class);
+        }
 
-            public function resolve(Container $handler, Container $requestor): mixed
-            {
-                // one registry per request: reuse the instance an
-                // ancestor already resolved (component containers
-                // create children)
-                for ($c = $requestor; $c !== null; $c = $c->getParent()) {
-                    $existing = $c->getResolver(StoreRegistry::class, false);
-                    if ($existing !== null && $existing !== $this) {
-                        return $c->get(StoreRegistry::class);
-                    }
-                }
+        // one registry per request: resolved fresh in the request
+        // container, its state a deep copy of the registered initial
+        // states
+        Registration::scoped(
+            StoreRegistry::class,
+            static function (Container $scope) use ($defs): StoreRegistry {
                 $registry = new StoreRegistry();
-                foreach ($this->defs as $name => [$initial, $handlers]) {
+                foreach ($defs as $name => [$initial, $handlers]) {
                     $registry->registerStore($name, new Store(self::copy($initial), array_values($handlers), $name));
                 }
-                // register on the top container of the requestor's
-                // chain under the resolver's owner — the request
-                // container — so sibling branches (layout components,
-                // routed pages) share one store, not just the
-                // requestor's subtree
-                $target = $requestor;
-                while (($p = $target->getParent()) !== null && $p !== $handler) {
-                    $target = $p;
-                }
-                if ($target !== $handler) {
-                    Registration::instance(StoreRegistry::class, $registry)->register($target);
-                    if (isset($this->defs['default']) && !$target->has(Store::class)) {
-                        Registration::instance(Store::class, $registry->getStore('default'))->register($target);
-                    }
-                }
                 return $registry;
-            }
+            },
+        )->register($container);
 
-            private static function copy(mixed $value): mixed
-            {
-                return is_array($value) || is_object($value)
-                    ? unserialize(serialize($value))
-                    : $value;
-            }
-
-            public function getFactory(Container $container): ?\Aurelia\Kernel\Factory
-            {
-                return null;
-            }
-        });
-
-        $container->registerResolver(Store::class, new class implements \Aurelia\Kernel\ResolverInterface {
-            public function resolve(Container $handler, Container $requestor): mixed
-            {
-                for ($c = $requestor; $c !== null; $c = $c->getParent()) {
-                    $existing = $c->getResolver(Store::class, false);
-                    if ($existing !== null && $existing !== $this) {
-                        return $c->get(Store::class);
-                    }
-                }
-                return $requestor->get(StoreRegistry::class)->getStore('default');
-            }
-
-            public function getFactory(Container $container): ?\Aurelia\Kernel\Factory
-            {
-                return null;
-            }
-        });
+        Registration::scoped(
+            Store::class,
+            static fn (Container $scope): Store => $scope->get(StoreRegistry::class)->getStore('default'),
+        )->register($container);
 
         Resources::register(
             $container,
@@ -122,5 +78,12 @@ final class StateDefaultConfiguration implements RegistryInterface
             FromStateLifecycleHooks::class,
         );
         return null;
+    }
+
+    private static function copy(mixed $value): mixed
+    {
+        return is_array($value) || is_object($value)
+            ? unserialize(serialize($value))
+            : $value;
     }
 }

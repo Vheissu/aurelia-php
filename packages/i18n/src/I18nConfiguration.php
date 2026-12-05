@@ -47,47 +47,24 @@ final class I18nConfiguration
 
     public static function registerOptions(Container $container, I18nConfigurationOptions $options): void
     {
+        if ($container->has(I18nConfigurationOptions::class, false)) {
+            $container->deregister(I18nConfigurationOptions::class);
+        }
+        if ($container->has(I18N::class, false)) {
+            $container->deregister(I18N::class);
+        }
         Registration::instance(I18nConfigurationOptions::class, $options)->register($container);
         Registration::singleton(I18nTranslator::class, I18nTranslator::class)->register($container);
 
         // per-request I18N: resolved fresh in the request container, its
         // locale negotiated from Accept-Language
-        $container->registerResolver(I18N::class, new class implements \Aurelia\Kernel\ResolverInterface {
-            public function resolve(Container $handler, Container $requestor): mixed
-            {
-                // one I18N per request: if this or an ancestor container
-                // already resolved one (its resolver is no longer this
-                // factory), reuse it instead of re-negotiating the locale
-                for ($c = $requestor; $c !== null; $c = $c->getParent()) {
-                    $existing = $c->getResolver(I18N::class, false);
-                    if ($existing !== null && $existing !== $this) {
-                        return $c->get(I18N::class);
-                    }
-                }
-                $i18n = new I18N(
-                    $requestor->get(I18nTranslator::class),
-                    $requestor->has(Request::class, true) ? $requestor->get(Request::class) : null,
-                );
-                // register on the top container of the requestor's
-                // chain under the resolver's owner — the request
-                // container — so sibling branches (layout components,
-                // routed pages) share one I18N, not just the
-                // requestor's subtree
-                $target = $requestor;
-                while (($p = $target->getParent()) !== null && $p !== $handler) {
-                    $target = $p;
-                }
-                if ($target !== $handler) {
-                    Registration::instance(I18N::class, $i18n)->register($target);
-                }
-                return $i18n;
-            }
-
-            public function getFactory(Container $container): ?\Aurelia\Kernel\Factory
-            {
-                return null;
-            }
-        });
+        Registration::scoped(
+            I18N::class,
+            static fn (Container $scope): I18N => new I18N(
+                $scope->get(I18nTranslator::class),
+                $scope->has(Request::class, true) ? $scope->get(Request::class) : null,
+            ),
+        )->register($container);
 
         Resources::register(
             $container,

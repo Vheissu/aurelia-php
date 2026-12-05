@@ -119,6 +119,18 @@ final class DI
         return Registration::singleton($class, $class);
     }
 
+    /**
+     * One instance per scope container — the topmost container of the
+     * requestor's chain below the resolver's owner; register it with
+     * `$container->register(DI::scoped(Foo::class))`.
+     *
+     * @param class-string $class
+     */
+    public static function scoped(string $class): ScopedResolver
+    {
+        return Registration::scoped($class, static fn (Container $scope): object => $scope->invoke($class));
+    }
+
     /** Resolve all registrations of a key. */
     public static function all(mixed $key, bool $searchAncestors = false): Resolver\All
     {

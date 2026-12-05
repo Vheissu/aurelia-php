@@ -51,41 +51,31 @@ final class ValidationI18nConfiguration
                 $options = new ValidationI18nCustomizationOptions();
                 ($this->provider)($options);
 
+                // override earlier registrations wholesale — otherwise a
+                // second registration would merge into an ArrayStrategy
+                // and the first (stock) resolver would keep winning
+                foreach ([I18nKeyConfiguration::class, ValidationMessageProvider::class, \Aurelia\Validation\ValidationRules::class] as $key) {
+                    if ($container->has($key, false)) {
+                        $container->deregister($key);
+                    }
+                }
+
                 $keyConfig = new I18nKeyConfiguration($options->defaultNamespace, $options->defaultKeyPrefix);
                 Registration::instance(I18nKeyConfiguration::class, $keyConfig)->register($container);
 
                 // Per-request provider: a singleton would capture the first
-                // request's I18N (and its negotiated locale). The resolver
-                // caches one provider per requesting container in a WeakMap
-                // instead of registering an instance — registering would
-                // merge this resolver into an ArrayStrategy and self-recurse.
+                // request's I18N (and its negotiated locale).
                 $providerClass = $options->messageProviderClass ?? LocalizedValidationMessageProvider::class;
-                $container->registerResolver(ValidationMessageProvider::class, new class ($providerClass) implements \Aurelia\Kernel\ResolverInterface {
-                    /** @var \WeakMap<Container, ValidationMessageProvider>|null */
-                    private ?\WeakMap $instances = null;
-
-                    /** @param class-string<LocalizedValidationMessageProvider> $providerClass */
-                    public function __construct(private readonly string $providerClass)
-                    {
-                    }
-
-                    public function resolve(Container $handler, Container $requestor): mixed
-                    {
-                        $this->instances ??= new \WeakMap();
-                        return $this->instances[$requestor] ??= new $this->providerClass(
-                            $requestor->get(\Aurelia\I18n\I18N::class),
-                            $requestor->has(I18nKeyConfiguration::class, true)
-                                ? $requestor->get(I18nKeyConfiguration::class)
-                                : null,
-                            $requestor->get(\Aurelia\ExpressionParser\ExpressionParser::class),
-                        );
-                    }
-
-                    public function getFactory(Container $container): ?\Aurelia\Kernel\Factory
-                    {
-                        return null;
-                    }
-                });
+                Registration::scoped(
+                    ValidationMessageProvider::class,
+                    static fn (Container $scope): ValidationMessageProvider => new $providerClass(
+                        $scope->get(\Aurelia\I18n\I18N::class),
+                        $scope->has(I18nKeyConfiguration::class, true)
+                            ? $scope->get(I18nKeyConfiguration::class)
+                            : null,
+                        $scope->get(\Aurelia\ExpressionParser\ExpressionParser::class),
+                    ),
+                )->register($container);
 
                 // ValidationRules must resolve its deps through the requestor
                 // (second callback arg): the stock callback uses $handler

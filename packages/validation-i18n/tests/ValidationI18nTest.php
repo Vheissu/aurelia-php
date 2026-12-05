@@ -126,4 +126,28 @@ final class ValidationI18nTest extends TestCase
         $r = $au->handle(new Request('POST', '/contact', post: ['name' => '', 'email' => 'x@y.z']));
         $this->assertStringContainsString('NS-REQUIRED: N', $r->body);
     }
+
+    #[Test]
+    public function registering_after_validationHtmlConfiguration_still_localizes(): void
+    {
+        // ValidationHtmlConfiguration registers the stock
+        // ValidationMessageProvider + ValidationRules first; the i18n
+        // configuration must override them, not merge behind them
+        $au = new Aurelia();
+        $au->register(I18nConfiguration::customize(static function (I18nConfigurationOptions $o): void {
+            $o->fallbackLng = 'en';
+            $o->resources = [
+                'en' => ['translation' => ['required' => 'REQUIRED: ${$displayName}', 'name' => 'Name']],
+                'de' => ['translation' => ['required' => 'PFLICHT: ${$displayName}', 'name' => 'Name (DE)']],
+            ];
+        }));
+        $au->register(\Aurelia\ValidationHtml\ValidationHtmlConfiguration::class);
+        $au->register(ValidationI18nConfiguration::customize(static function (): void {
+        }));
+        $au->app(ContactPage::class, \Dom\HTMLDocument::createFromString(
+            '<!DOCTYPE html><html><body><my-app></my-app></body></html>',
+        ));
+        $r = $au->handle(new Request('POST', '/contact', headers: ['Accept-Language' => 'de'], post: ['name' => '', 'email' => 'x@y.z']));
+        $this->assertStringContainsString('PFLICHT: Name (DE)', $r->body);
+    }
 }

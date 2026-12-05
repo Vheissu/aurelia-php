@@ -96,6 +96,22 @@ final class AppTest extends TestCase
         $this->assertSame('/one', $first?->path);
         $this->assertSame('/two', $second?->path);
     }
+
+    #[Test]
+    public function component_injects_the_requests_html_document(): void
+    {
+        $au = new Aurelia();
+        $au->app(DocApp::class, '<html><body><doc-app></doc-app></body></html>');
+        DocApp::$seen = [];
+        $au->handle(new Request('GET', '/one'));
+        $au->handle(new Request('GET', '/two'));
+        $this->assertCount(2, DocApp::$seen);
+        // each request gets its own document, and it is the one the
+        // request rendered into
+        $this->assertNotSame(DocApp::$seen[0], DocApp::$seen[1]);
+        $this->assertNotNull(DocApp::$seen[0]->querySelector('doc-app main'));
+        $this->assertNotNull(DocApp::$seen[1]->querySelector('doc-app main'));
+    }
 }
 
 #[CustomElement(name: 'shell-app', template: '<main>shell content</main>')]
@@ -117,4 +133,16 @@ class GreetApp
 {
     #[Bindable]
     public string $who = '';
+}
+
+#[CustomElement(name: 'doc-app', template: '<main>doc</main>')]
+class DocApp
+{
+    /** @var list<\Dom\HTMLDocument> */
+    public static array $seen = [];
+
+    public function __construct(\Dom\HTMLDocument $doc)
+    {
+        self::$seen[] = $doc;
+    }
 }
