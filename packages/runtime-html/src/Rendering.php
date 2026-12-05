@@ -464,12 +464,75 @@ final class Rendering
     }
 
     /**
+     * Create the controller and view model for a routed component ahead
+     * of rendering, so `canLoad`/`loading` can run before the document
+     * renders. Returns null when the view model's constructor asks for
+     * a `\Dom\Element`/`\Dom\Node` — the host element only exists once
+     * the viewport renders, so those components keep render-time
+     * instantiation and hooks. No host, session or parent is set; the
+     * render path fills those in on the returned controller.
+     */
+    public function prepareRoutedComponent(
+        ElementComponentDefinition $definition,
+        Container $nodeContainer,
+    ): ?Controller {
+        $type = $definition->type;
+        if ($type !== null && $type !== HtmlOnlyElement::class && class_exists($type)
+            && self::constructorInjectsDom($type)) {
+            return null;
+        }
+        $nodeContainer = $this->resources->registerDependencies($nodeContainer, $definition);
+        if ($definition->needsCompile) {
+            $definition = $this->compileDefinition($definition, $nodeContainer);
+        }
+        $child = new Controller(VmKind::CustomElement, $nodeContainer);
+        $child->container = $nodeContainer;
+        $child->definition = $definition;
+        $child->name = $definition->name;
+        $child->lifecycleHooks = $this->hooks->createFor($nodeContainer);
+        \Aurelia\Kernel\Registration::instance(Controller::class, $child)->register($nodeContainer);
+        $child->viewModel = $type !== null && class_exists($type) && $type !== HtmlOnlyElement::class
+            ? $nodeContainer->invoke($type)
+            : new HtmlOnlyElement();
+        return $child;
+    }
+
+    /**
+     * True when the class's constructor declares a parameter typed
+     * `\Dom\Element` or `\Dom\Node` (nullable and union types included).
+     *
+     * @param class-string $type
+     */
+    private static function constructorInjectsDom(string $type): bool
+    {
+        $ctor = (new \ReflectionClass($type))->getConstructor();
+        if ($ctor === null) {
+            return false;
+        }
+        foreach ($ctor->getParameters() as $param) {
+            $t = $param->getType();
+            $named = $t instanceof \ReflectionUnionType ? $t->getTypes() : ($t === null ? [] : [$t]);
+            foreach ($named as $nt) {
+                if ($nt instanceof \ReflectionNamedType && !$nt->isBuiltin()
+                    && in_array($nt->getName(), [\Dom\Element::class, \Dom\Node::class], true)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Hydrate and activate a routed component into a host element — used
      * by `<au-viewport>`: like `hydrateElement` but driven by an already
      * resolved route node (its container carries the RouteContext).
      *
      * `$beforeBind` runs right after the view model is instantiated and
      * before its bindings — the router uses it for `canLoad`/`loading`.
+     * When `$prepared` is given (a controller created ahead of render by
+     * `prepareRoutedComponent`, whose `canLoad`/`loading` already ran),
+     * it and its view model and lifecycle hooks are reused instead of
+     * new ones being created.
      */
     public function activateRoutedComponent(
         ElementComponentDefinition $definition,
@@ -479,22 +542,32 @@ final class Rendering
         \Dom\Element $host,
         RenderSession $session,
         ?callable $beforeBind = null,
+        ?Controller $prepared = null,
     ): Controller {
-        $nodeContainer = $this->resources->registerDependencies($nodeContainer, $definition);
-        if ($definition->needsCompile) {
-            $definition = $this->compileDefinition($definition, $nodeContainer);
+        if ($prepared !== null) {
+            $child = $prepared;
+            $nodeContainer = $child->container;
+            $def = $child->definition;
+            assert($def instanceof ElementComponentDefinition);
+            $definition = $def;
+        } else {
+            $nodeContainer = $this->resources->registerDependencies($nodeContainer, $definition);
+            if ($definition->needsCompile) {
+                $definition = $this->compileDefinition($definition, $nodeContainer);
+            }
+            $child = new Controller(VmKind::CustomElement, $nodeContainer);
+            $child->container = $nodeContainer;
+            $child->definition = $definition;
+            $child->name = $definition->name;
+            $child->lifecycleHooks = $this->hooks->createFor($nodeContainer);
+            \Aurelia\Kernel\Registration::instance(Controller::class, $child)->register($nodeContainer);
         }
-        $child = new Controller(VmKind::CustomElement, $nodeContainer);
         $child->host = $host;
         $child->container = $nodeContainer;
-        $child->definition = $definition;
         $child->parent = $parentCtrl;
         $child->session = $session;
-        $child->name = $definition->name;
-        $child->lifecycleHooks = $this->hooks->createFor($nodeContainer);
-        \Aurelia\Kernel\Registration::instance(Controller::class, $child)->register($nodeContainer);
         \Aurelia\Kernel\Registration::instance(\Dom\Element::class, $host)->register($nodeContainer);
-        $child->viewModel = $vm ?? ($definition->type !== null && class_exists($definition->type)
+        $child->viewModel ??= $vm ?? ($definition->type !== null && class_exists($definition->type)
             ? ($definition->type === HtmlOnlyElement::class ? new HtmlOnlyElement() : $nodeContainer->invoke($definition->type))
             : new HtmlOnlyElement());
 
@@ -1331,9 +1404,10 @@ final class Rendering
         ?Container $container = null,
         ?callable $beforeBind = null,
         ?object $viewModel = null,
+        ?Controller $prepared = null,
     ): string {
         if ($definition->viewEngine !== null) {
-            $ctrl = $this->hydrateEngineComponent($parent, $definition, $props, $slots, $container, $viewModel, $beforeBind);
+            $ctrl = $this->hydrateEngineComponent($parent, $definition, $props, $slots, $container, $viewModel, $beforeBind, $prepared);
             $session = $parent->session ?? new RenderSession();
             $bc = $ctrl->viewModel ?? new \stdClass();
             $this->activate($ctrl, $parent->scope ?? Scope::create($bc), $session);
@@ -1344,7 +1418,7 @@ final class Rendering
             return self::openTag($definition->name, $hostAttributes) . $html . '</' . $definition->name . '>';
         }
 
-        return $this->renderDomComponent($parent, $definition, $props, $hostAttributes, $slots, $container, $beforeBind, $viewModel);
+        return $this->renderDomComponent($parent, $definition, $props, $hostAttributes, $slots, $container, $beforeBind, $viewModel, $prepared);
     }
 
     /**
@@ -1364,20 +1438,32 @@ final class Rendering
         ?Container $container,
         ?object $viewModel,
         ?callable $beforeBind,
+        ?Controller $prepared = null,
     ): Controller {
-        $elContainer = $this->resources->registerDependencies($container ?? $parent->container, $definition);
+        // a prepared routed controller already owns a registered
+        // container, definition, lifecycle hooks and view model
+        if ($prepared !== null) {
+            $elContainer = $prepared->container;
+            $def = $prepared->definition;
+            assert($def instanceof ElementComponentDefinition);
+            $definition = $def;
+        } else {
+            $elContainer = $this->resources->registerDependencies($container ?? $parent->container, $definition);
+        }
         $instruction = new HydrateElementInstruction($definition, [], null, false, []);
-        $child = new Controller(VmKind::CustomElement, $elContainer);
+        $child = $prepared ?? new Controller(VmKind::CustomElement, $elContainer);
         [$componentContainer, $hc] = $this->componentContainer($parent, $child, $instruction, null, $definition, null, null, $elContainer);
         $child->container = $componentContainer;
         $child->definition = $definition;
         $child->parent = $parent;
         $child->session = $parent->session;
         $child->name = $definition->name;
-        $child->lifecycleHooks = $this->hooks->createFor($componentContainer);
+        if ($prepared === null) {
+            $child->lifecycleHooks = $this->hooks->createFor($componentContainer);
+        }
         $child->hydrationContext = $hc;
         $child->engineSlots = $slots;
-        $child->viewModel = $viewModel ?? ($definition->type !== null && class_exists($definition->type)
+        $child->viewModel ??= $viewModel ?? ($definition->type !== null && class_exists($definition->type)
             ? ($definition->type === HtmlOnlyElement::class ? new HtmlOnlyElement() : $componentContainer->invoke($definition->type))
             : new HtmlOnlyElement());
 
@@ -1414,10 +1500,18 @@ final class Rendering
         ?Container $container,
         ?callable $beforeBind,
         ?object $viewModel,
+        ?Controller $prepared = null,
     ): string {
-        $elContainer = $this->resources->registerDependencies($container ?? $parent->container, $definition);
-        if ($definition->needsCompile) {
-            $definition = $this->compileDefinition($definition, $elContainer);
+        if ($prepared !== null) {
+            $elContainer = $prepared->container;
+            $def = $prepared->definition;
+            assert($def instanceof ElementComponentDefinition);
+            $definition = $def;
+        } else {
+            $elContainer = $this->resources->registerDependencies($container ?? $parent->container, $definition);
+            if ($definition->needsCompile) {
+                $definition = $this->compileDefinition($definition, $elContainer);
+            }
         }
 
         $doc = \Dom\HTMLDocument::createEmpty();
@@ -1456,7 +1550,7 @@ final class Rendering
             [],
         );
 
-        $child = new Controller(VmKind::CustomElement, $elContainer);
+        $child = $prepared ?? new Controller(VmKind::CustomElement, $elContainer);
         $child->host = $host;
         [$componentContainer, $hc] = $this->componentContainer($parent, $child, $instruction, null, $definition, null, $host, $elContainer);
         $child->container = $componentContainer;
@@ -1464,9 +1558,11 @@ final class Rendering
         $child->parent = $parent;
         $child->session = $session;
         $child->name = $definition->name;
-        $child->lifecycleHooks = $this->hooks->createFor($componentContainer);
+        if ($prepared === null) {
+            $child->lifecycleHooks = $this->hooks->createFor($componentContainer);
+        }
         $child->hydrationContext = $hc;
-        $child->viewModel = $viewModel ?? ($definition->type !== null && class_exists($definition->type)
+        $child->viewModel ??= $viewModel ?? ($definition->type !== null && class_exists($definition->type)
             ? ($definition->type === HtmlOnlyElement::class ? new HtmlOnlyElement() : $componentContainer->invoke($definition->type))
             : new HtmlOnlyElement());
 

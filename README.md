@@ -139,9 +139,12 @@ converters included. Twig core filters win name clashes (`upper`,
 filters: `{{ 'home.title'|t }}`.
 
 Twig views render once, between `attaching` and `attached`: view-model
-mutations in `attached` are not visible, and output written before
-`<au-viewport>` can't see what a routed page's `loading()` changes later
-— run such side effects in an `AppTask` (`creating`/`hydrating`).
+mutations in `attached` are not visible. A routed page's
+`canLoad`/`loading` hooks run before anything renders, so markup above
+`<au-viewport>` sees the state they set — except pages picked by a
+viewport `default`, fallback/404 pages, and components whose constructor
+injects `\Dom\Element`, which run their hooks when their viewport
+renders.
 
 ## Aurelia template syntax (`.html`)
 
@@ -217,7 +220,9 @@ in long-running workers.
 (nested via child routes,
 siblings via `a+b`, `default` for empty paths). Route- and viewport-level
 `fallback` renders with 404; `redirectTo` rewrites; `canLoad`/`loading`
-hooks run parent-before-child (`false` → 403, string → 302);
+hooks run before anything renders — all `canLoad` top-down, then all
+`loading` top-down (`false` → 403, string → 302) — so pages can set
+state the whole response sees;
 `Router::redirect($path)` works from anywhere. `load`/`href` attributes
 generate URLs (`load="users/42"`, `load="route: user; params.bind:
 {id: 42}"`), `active.bind` writes back active state, `activeClass`
@@ -420,7 +425,7 @@ php -S 127.0.0.1:8080 -t examples/app/public examples/app/public/index.php
 `examples/app` is a convention-style app (aurelia.php + discovery +
 class/template pairs; Twig views plus one `.html` component to show
 mixing). Routes: `/` home, `/users` list (`?add=` dispatches a store
-action — pre-render, via an `AppTask`), `/users/:id` detail (`?back=1`
+action from `loading()`), `/users/:id` detail (`?back=1`
 flag, `?confirm=delete` opens a native `<dialog>`), `/contact` form
 (POST validation + PRG redirect), `?lang=en|de` or Accept-Language
 switching — including localized validation messages via

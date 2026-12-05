@@ -274,6 +274,8 @@ final class AureliaExtension extends AbstractExtension
             [],
             $resolution->container,
             $resolution->beforeBind,
+            null,
+            $resolution->prepared,
         );
         // strip the component's own host tag — in the DOM path the
         // routed component renders *inside* the au-viewport element

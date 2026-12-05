@@ -65,9 +65,20 @@ final class StateDefaultConfiguration implements RegistryInterface
                 foreach ($this->defs as $name => [$initial, $handlers]) {
                     $registry->registerStore($name, new Store(self::copy($initial), array_values($handlers), $name));
                 }
-                Registration::instance(StoreRegistry::class, $registry)->register($requestor);
-                if (isset($this->defs['default']) && !$requestor->has(Store::class)) {
-                    Registration::instance(Store::class, $registry->getStore('default'))->register($requestor);
+                // register on the top container of the requestor's
+                // chain under the resolver's owner — the request
+                // container — so sibling branches (layout components,
+                // routed pages) share one store, not just the
+                // requestor's subtree
+                $target = $requestor;
+                while (($p = $target->getParent()) !== null && $p !== $handler) {
+                    $target = $p;
+                }
+                if ($target !== $handler) {
+                    Registration::instance(StoreRegistry::class, $registry)->register($target);
+                    if (isset($this->defs['default']) && !$target->has(Store::class)) {
+                        Registration::instance(Store::class, $registry->getStore('default'))->register($target);
+                    }
                 }
                 return $registry;
             }

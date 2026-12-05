@@ -57,9 +57,17 @@ final class Resources
             return;
         }
 
-        // register the class itself so container->get($class) resolves it
+        // register the class itself so container->get($class) resolves it.
+        // Converters and binding behaviors may inject request-scoped
+        // services (I18N, Request) — they are transient so each
+        // resolution binds the requesting container's instances; a
+        // root singleton would cache the first request's services.
         if (!$container->has($class)) {
-            $container->register($class);
+            if ($kind['type'] === 'value-converter' || $kind['type'] === 'binding-behavior') {
+                Registration::transient($class, $class)->register($container);
+            } else {
+                $container->register($class);
+            }
         }
 
         $key = 'au:resource:' . $kind['type'] . ':' . $kind['name'];

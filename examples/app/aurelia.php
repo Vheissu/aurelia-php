@@ -10,10 +10,6 @@ use Aurelia\Aurelia;
 use Aurelia\Dialog\DialogConfiguration;
 use Aurelia\I18n\I18nConfiguration;
 use Aurelia\I18n\I18nConfigurationOptions;
-use Aurelia\Kernel\Container;
-use Aurelia\RuntimeHtml\AppTask;
-use Aurelia\RuntimeHtml\Request;
-use Aurelia\State\Store;
 use Aurelia\Router\RouteTree;
 use Aurelia\Router\RouterConfiguration;
 use Aurelia\State\StateDefaultConfiguration;
@@ -46,15 +42,6 @@ $au->register(
         return $s;
     }),
     DialogConfiguration::customize(),
-
-    // ?add=n increments the cart for this request. Templates render
-    // top-down in one pass, so side effects that the page must reflect
-    // have to run before render — a hydrating task, not `loading()`.
-    AppTask::hydrating(static function (Container $c): void {
-        if ((string) ($c->get(Request::class)->query['add'] ?? '') !== '') {
-            $c->get(Store::class)->dispatch('add');
-        }
-    }),
 );
 
 $manifest = __DIR__ . '/aurelia-manifest.php';

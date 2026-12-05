@@ -21,7 +21,7 @@ Named stores: `->initStore('session', $initial, $handler)`; resolve via `StoreRe
 <b>{{ state('session').user }}</b>  {# named store #}
 ```
 
-`state()` reads at render time — a `loading()` dispatch that runs later in the same request is not reflected earlier in the markup (dispatch in an `AppTask` for that). In `.html` views `& state` is a live binding instead:
+`state()` reads at render time, and routed pages' `loading()` runs before anything renders — a dispatch there is visible in the whole page (see router.md for the exceptions). In `.html` views `& state` is a live binding instead:
 
 ```html
 <b>${cartCount & state}</b>            <!-- whole state as scope -->

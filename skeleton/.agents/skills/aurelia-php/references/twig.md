@@ -58,7 +58,7 @@ Every value converter visible from the component's container is a filter (`toVie
 
 ## Lifecycle note
 
-Templates render once, between `attaching` and `attached`. `attached` is called after the template string is produced — view-model mutations there are not visible. The string output is also fixed at render time: values a routed page's `loading()` changes later in the same request won't appear earlier in the markup — run those side effects in an `AppTask` (`creating`/`hydrating`, before render).
+Templates render once, between `attaching` and `attached`. `attached` is called after the template string is produced — view-model mutations there are not visible. Routed pages' `canLoad`/`loading` hooks run before anything renders, so markup above `<au-viewport>` sees the state they set — except pages picked by a viewport `default`, fallback/404 pages, and components whose constructor injects `\Dom\Element`, which run their hooks when their viewport renders.
 
 ## Errors
 

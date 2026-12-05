@@ -107,9 +107,14 @@ in the `activated` AppTask) are request-scoped. `HttpClient` is
 transient; `Transport` is a process singleton.
 Request-scoped resolvers must reuse the instance an ancestor container
 already resolved (walk `getParent()`; the resolver compares
-`getResolver(key) !== $this`) — otherwise each component container gets
-its own copy. No request state in statics: the same `Aurelia` must be
-safe in long-running workers. Passing a `\Dom\HTMLDocument` to `app()`
+`getResolver(key) !== $this`), and register the shared instance on the
+topmost container of the requestor's chain under the resolver's owner —
+the request container — so every branch (layout components, routed
+pages, viewports) sees one instance; registering only on the requestor
+gives sibling branches separate copies. Never register on the resolver's
+owner itself: an `instance` registration there merges with the resolver
+into an array resolver and re-entering `get` recurses. No request state
+in statics: the same `Aurelia` must be safe in long-running workers. Passing a `\Dom\HTMLDocument` to `app()`
 snapshots its HTML once — every `handle()` re-parses a pristine
 document, never a mutated one.
 

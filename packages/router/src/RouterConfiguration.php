@@ -71,7 +71,16 @@ final class RouterConfiguration
                 public function resolve(Container $handler, Container $requestor): mixed
                 {
                     $router = Router::create($requestor);
-                    Registration::instance(Router::class, $router)->register($requestor);
+                    // register on the top container of the requestor's
+                    // chain under the resolver's owner — the request
+                    // container — so sibling branches share one Router
+                    $target = $requestor;
+                    while (($p = $target->getParent()) !== null && $p !== $handler) {
+                        $target = $p;
+                    }
+                    if ($target !== $handler) {
+                        Registration::instance(Router::class, $router)->register($target);
+                    }
                     return $router;
                 }
 

@@ -22,6 +22,7 @@ final class ViewportResolution
         public readonly ElementComponentDefinition $definition,
         public readonly Container $container,
         public readonly mixed $beforeBind,
+        public readonly ?Controller $prepared = null,
     ) {
     }
 }

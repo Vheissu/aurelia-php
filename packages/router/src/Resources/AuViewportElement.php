@@ -58,6 +58,7 @@ final class AuViewportElement
             $host,
             $initiator->session,
             $resolution->beforeBind,
+            $resolution->prepared,
         );
     }
 }

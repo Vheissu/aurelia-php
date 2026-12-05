@@ -20,6 +20,14 @@ final class RouteNode
     /** The hydrated component instance once activated; null until then. */
     public ?object $instance = null;
 
+    /**
+     * Controller created ahead of render by `Router::runLoadHooks` —
+     * reused by the viewport so canLoad/loading effects and component
+     * hydration share one view model instance. Null for nodes prepared
+     * at render time (defaults, fallbacks, `\Dom\Element` injectors).
+     */
+    public ?\Aurelia\RuntimeHtml\Controller $prepared = null;
+
     /** True while this node (or an ancestor) still wants canLoad run. */
     public bool $hooksRun = false;
 

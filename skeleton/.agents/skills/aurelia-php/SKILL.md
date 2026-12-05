@@ -53,9 +53,10 @@ Components are found by scanning `src/` (`$au->discover()` in `aurelia.php`). `U
 - Value converters are filters (`{{ items|count }}`, `{{ bio|truncate(40) }}`), but Twig's own filters win a name
   clash (`upper`, `date`, `sort`, `default`, ...). Translations: `{{ 'home.title'|t }}`. Validation messages:
   `errors(form, 'email')`. Store state: `state()`.
-- The view renders once, after `attaching`. Changes made in `attached` don't show, and markup that comes before
-  `<au-viewport />` can't see what the routed page's `loading()` changes. Put side effects the layout must show in
-  an `AppTask` (`hydrating`).
+- The view renders once, after `attaching`, so changes made in `attached` don't show. Routed pages' `canLoad` and
+  `loading` run before anything renders, so the layout around `<au-viewport />` sees what they change. Pages picked
+  by a viewport `default` or a fallback, and components that inject `\Dom\Element`, run those hooks when their
+  viewport renders instead.
 - Component tags and helpers don't work inside Twig macros. Use `{% include %}` or a component instead.
 
 ## Rules that differ from Aurelia JS

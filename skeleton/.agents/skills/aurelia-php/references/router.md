@@ -41,7 +41,17 @@ When the instruction is active the element gets the configured `activeClass` (`R
 
 ## Params and lifecycle
 
-Two hooks are called, in order: `canLoad` then `loading`. Signature:
+Two hooks are called: `canLoad` then `loading`. They run before anything
+renders — all `canLoad` calls top-down across the matched tree, then all
+`loading` calls top-down — so a page's `loading()` can set state that
+markup above `<au-viewport>` sees. The routed component's remaining
+lifecycle then runs at render: `hydrating` → `hydrated` → `created` →
+`binding` → `bound` → `attaching` → render → `attached`. Exceptions:
+pages picked by a viewport `default`, fallback/404 pages, and components
+whose constructor injects `\Dom\Element` run all hooks at render time,
+when their viewport renders.
+
+Signature:
 
 ```php
 public function canLoad(array $params, RouteNode $next, ?RouteNode $current): bool|string

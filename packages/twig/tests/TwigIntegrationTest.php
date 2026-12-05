@@ -117,6 +117,96 @@ final class TwigIntegrationTest extends TestCase
         $this->assertSame('/target', $r->headers['Location'] ?? null);
     }
 
+    #[Test]
+    public function loadingEffectsAreVisibleAboveViewport(): void
+    {
+        // a page's loading() runs before any markup renders — the twig
+        // layout's markup above <au-viewport /> sees state and service
+        // changes the page makes
+        TwigSharedMsg::$log = [];
+        $au = new Aurelia();
+        $au->register(
+            TwigConfiguration::create(),
+            RouterConfiguration::class,
+            StateDefaultConfiguration::init(['cartCount' => 0], static function (array $s, mixed $action): array {
+                if ($action === 'add') {
+                    $s['cartCount']++;
+                }
+                return $s;
+            }),
+            TwigSharedMsg::class,
+        );
+        $au->register(RoutedHome::class, TwigLoadPage::class, TwigOrderApp::class);
+        $au->app(TwigOrderApp::class, '<!doctype html><html><body><twig-order-app></twig-order-app></body></html>');
+        $r = $au->handle(new Request('GET', '/users', ['add' => '1']));
+        $this->assertSame(200, $r->status);
+        $this->assertStringContainsString('MSG:set-by-loading', $r->body);
+        $this->assertStringContainsString('CART:1', $r->body);
+        $this->assertSame(['canLoad', 'loading', 'binding'], TwigSharedMsg::$log);
+    }
+
+    #[Test]
+    public function loadingSetLocaleIsVisibleAboveViewportTwig(): void
+    {
+        // a page's loading() resolves I18N on its node container and
+        // sets the locale — the twig layout's |t above <au-viewport />
+        // must see that same request-scoped instance
+        $au = self::i18nAu(TwigI18nApp::class, 'twig-i18n-app', TwigI18nPage::class);
+        $de = $au->handle(new Request('GET', '/i18n', ['lng' => 'de']));
+        $this->assertSame(200, $de->status);
+        $this->assertStringContainsString('<h1>Hallo!</h1>', $de->body);
+        // sequential requests re-negotiate — no locale leaks across requests
+        $en = $au->handle(new Request('GET', '/i18n'));
+        $this->assertStringContainsString('<h1>Hello!</h1>', $en->body);
+    }
+
+    #[Test]
+    public function loadingSetLocaleIsVisibleAboveViewportHtml(): void
+    {
+        // same guarantee for an .html layout: the t attribute above the
+        // viewport reads the I18N the page's loading() configured
+        $au = self::i18nAu(HtmlI18nApp::class, 'html-i18n-app', HtmlI18nPage::class);
+        $de = $au->handle(new Request('GET', '/i18n', ['lng' => 'de']));
+        $this->assertSame(200, $de->status);
+        $this->assertStringContainsString('<h1>Hallo!</h1>', $de->body);
+        $en = $au->handle(new Request('GET', '/i18n'));
+        $this->assertStringContainsString('<h1>Hello!</h1>', $en->body);
+    }
+
+    private static function i18nAu(string $rootClass, string $element, string $pageClass): Aurelia
+    {
+        $au = new Aurelia();
+        $au->register(
+            TwigConfiguration::create(),
+            RouterConfiguration::class,
+            I18nConfiguration::customize(static function ($o): void {
+                $o->lng = 'en';
+                $o->fallbackLng = 'en';
+                $o->resources = [
+                    'en' => ['translation' => ['hello' => 'Hello!']],
+                    'de' => ['translation' => ['hello' => 'Hallo!']],
+                ];
+            }),
+        );
+        $au->register($pageClass, $rootClass);
+        $au->app($rootClass, "<!doctype html><html><body><{$element}></{$element}></body></html>");
+        return $au;
+    }
+
+    #[Test]
+    public function preparedTwigPageVmIsConstructedOnce(): void
+    {
+        TwigLoadPage::$ctorCount = 0;
+        TwigSharedMsg::$log = [];
+        $au = new Aurelia();
+        $au->register(TwigConfiguration::create(), RouterConfiguration::class, TwigSharedMsg::class);
+        $au->register(RoutedHome::class, TwigLoadPage::class, TwigOrderApp::class);
+        $au->app(TwigOrderApp::class, '<!doctype html><html><body><twig-order-app></twig-order-app></body></html>');
+        $r = $au->handle(new Request('GET', '/users'));
+        $this->assertSame(200, $r->status);
+        $this->assertSame(1, TwigLoadPage::$ctorCount);
+    }
+
     // ---------------------------------------------------------------
     // au-compose
 
@@ -273,6 +363,112 @@ final class TwigNullPathApp
 #[CustomElement(name: 'twig-objparam-app', viewEngine: 'twig', template: '{{ path("user-detail", {id: this}) }}')]
 final class TwigObjParamApp
 {
+}
+
+final class TwigSharedMsg
+{
+    public string $msg = 'initial';
+    /** @var list<string> */
+    public static array $log = [];
+}
+
+#[Route(path: 'users')]
+#[CustomElement(name: 'twig-load-page', viewEngine: 'twig', template: '<h1>users</h1>')]
+final class TwigLoadPage
+{
+    public static int $ctorCount = 0;
+
+    public function __construct(
+        private readonly TwigSharedMsg $svc,
+        private readonly Request $request,
+        private readonly ?\Aurelia\State\Store $store = null,
+    ) {
+        self::$ctorCount++;
+    }
+
+    public function canLoad(array $p): bool
+    {
+        TwigSharedMsg::$log[] = 'canLoad';
+        return true;
+    }
+
+    public function loading(array $p): void
+    {
+        TwigSharedMsg::$log[] = 'loading';
+        $this->svc->msg = 'set-by-loading';
+        if (($this->request->query['add'] ?? '') !== '') {
+            $this->store?->dispatch('add');
+        }
+    }
+
+    public function binding(): void
+    {
+        TwigSharedMsg::$log[] = 'binding';
+    }
+}
+
+#[Route(routes: [
+    RoutedHome::class,
+    TwigLoadPage::class,
+])]
+#[CustomElement(name: 'twig-order-app', viewEngine: 'twig', template: 'MSG:{{ svc.msg }}|CART:{{ state().cartCount }}|<au-viewport />')]
+final class TwigOrderApp
+{
+    public function __construct(public readonly TwigSharedMsg $svc)
+    {
+    }
+}
+
+#[Route(routes: [
+    TwigI18nPage::class,
+])]
+#[CustomElement(name: 'twig-i18n-app', viewEngine: 'twig', template: '<h1>{{ "hello"|t }}</h1><au-viewport />')]
+final class TwigI18nApp
+{
+}
+
+#[Route(path: 'i18n')]
+#[CustomElement(name: 'twig-i18n-page', viewEngine: 'twig', template: '<p>twig page</p>')]
+final class TwigI18nPage
+{
+    public function __construct(
+        private readonly \Aurelia\I18n\I18N $i18n,
+        private readonly Request $request,
+    ) {
+    }
+
+    public function loading(): void
+    {
+        if (($this->request->query['lng'] ?? '') === 'de') {
+            $this->i18n->setLocale('de');
+        }
+    }
+}
+
+#[Route(routes: [
+    HtmlI18nPage::class,
+])]
+#[CustomElement(name: 'html-i18n-app', template: '<h1 t="hello"></h1><au-viewport></au-viewport>')]
+final class HtmlI18nApp
+{
+}
+
+#[Route(path: 'i18n')]
+#[CustomElement(name: 'html-i18n-page', template: '<p>html page</p>')]
+final class HtmlI18nPage
+{
+    public function __construct(
+        private readonly \Aurelia\I18n\I18N $i18n,
+        private readonly Request $request,
+    ) {
+    }
+
+    public function loading(): void
+    {
+        if (($this->request->query['lng'] ?? '') === 'de') {
+            $this->i18n->setLocale('de');
+        }
+    }
 }
 
 #[Route(path: 'go')]

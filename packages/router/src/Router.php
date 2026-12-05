@@ -10,6 +10,7 @@ use Aurelia\RouteRecognizer\ConfigurableRoute;
 use Aurelia\RouteRecognizer\Endpoint;
 use Aurelia\RouteRecognizer\RecognizedRoute;
 use Aurelia\RouteRecognizer\RouteRecognizer;
+use Aurelia\RuntimeHtml\Rendering;
 use Aurelia\RuntimeHtml\Request;
 use Aurelia\TemplateCompiler\ElementComponentDefinition;
 
@@ -495,7 +496,51 @@ final class Router
                 $router->runCanLoad($node, $vm, $child->lifecycleHooks);
                 $router->runLoading($node, $vm, $child->lifecycleHooks);
             },
+            $node->prepared,
         );
+    }
+
+    /**
+     * Run `canLoad` (all nodes, top-down) then `loading` (all nodes,
+     * top-down) for the components the current URL resolved — before
+     * anything renders, so markup before the viewport sees the state
+     * hooks set. Each node is prepared (controller + view model built)
+     * and the controller is stashed on the node for the viewport to
+     * reuse. Nodes that cannot be prepared (e.g. view models injecting
+     * `\Dom\Element`) keep render-time hooks, as do their descendants.
+     */
+    public function runLoadHooks(RouteTree $tree, Rendering $rendering): void
+    {
+        $prepared = [];
+        $walk = function (RouteNode $node) use (&$walk, &$prepared, $rendering): void {
+            foreach ($node->children as $child) {
+                $def = $child->component;
+                $ctrl = $def instanceof ElementComponentDefinition
+                    ? $rendering->prepareRoutedComponent($def, $child->context->container)
+                    : null;
+                if ($ctrl === null) {
+                    continue; // descendants stay render-time as well
+                }
+                $child->prepared = $ctrl;
+                $prepared[] = [$child, $ctrl];
+                $walk($child);
+            }
+        };
+        if ($tree->root !== null) {
+            $walk($tree->root);
+        }
+        foreach ($prepared as [$node, $ctrl]) {
+            $vm = $ctrl->viewModel;
+            if ($vm !== null) {
+                $this->runCanLoad($node, $vm, $ctrl->lifecycleHooks);
+            }
+        }
+        foreach ($prepared as [$node, $ctrl]) {
+            $vm = $ctrl->viewModel;
+            if ($vm !== null) {
+                $this->runLoading($node, $vm, $ctrl->lifecycleHooks);
+            }
+        }
     }
 
     /**

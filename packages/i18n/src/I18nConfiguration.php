@@ -68,7 +68,18 @@ final class I18nConfiguration
                     $requestor->get(I18nTranslator::class),
                     $requestor->has(Request::class, true) ? $requestor->get(Request::class) : null,
                 );
-                Registration::instance(I18N::class, $i18n)->register($requestor);
+                // register on the top container of the requestor's
+                // chain under the resolver's owner — the request
+                // container — so sibling branches (layout components,
+                // routed pages) share one I18N, not just the
+                // requestor's subtree
+                $target = $requestor;
+                while (($p = $target->getParent()) !== null && $p !== $handler) {
+                    $target = $p;
+                }
+                if ($target !== $handler) {
+                    Registration::instance(I18N::class, $i18n)->register($target);
+                }
                 return $i18n;
             }
 

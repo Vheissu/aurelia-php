@@ -149,6 +149,7 @@ final class Aurelia
             // route resolution happens ahead of rendering so routed
             // components and RouteContext injectables are in place
             $status = 200;
+            $rendering = $container->get(Rendering::class);
             $router = $container->has(\Aurelia\Router\Router::class, true)
                 ? $container->get(\Aurelia\Router\Router::class)
                 : null;
@@ -160,9 +161,11 @@ final class Aurelia
                     new \Aurelia\Router\CurrentRoute($resolution),
                 )->register($container);
                 $status = $resolution->status();
+                // canLoad/loading hooks run before any markup renders,
+                // so the whole page sees the state they set
+                $router->runLoadHooks($resolution->tree, $rendering);
             }
 
-            $rendering = $container->get(Rendering::class);
             $ctrl = $rendering->renderRoot($definition, $vmOrClass, [], $hostEl, $container);
             $root->controller = $ctrl;
 

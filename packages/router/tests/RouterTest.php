@@ -450,6 +450,151 @@ final class RouterTest extends TestCase
         $this->assertStringNotContainsString('gsa/gsb', $r->body);
         $this->assertStringNotContainsString('gsb(', $r->body);
     }
+
+    // --------------------------------------------------- load hooks
+
+    #[Test]
+    public function canLoad_and_loading_run_top_down_before_any_rendering(): void
+    {
+        LoadLog::$log = [];
+        $r = self::auRoot(LoApp::class, 'lo-app')->handle(new Request('GET', '/lo-parent/7/lo-child/9'));
+        $this->assertSame(200, $r->status);
+        $this->assertStringContainsString('P7', $r->body);
+        $this->assertStringContainsString('C9', $r->body);
+        // Aurelia order: all canLoad top-down, then all loading top-down,
+        // then render — bindings never interleave with load hooks
+        $this->assertSame(
+            ['canLoad:p', 'canLoad:c', 'loading:p', 'loading:c'],
+            array_slice(LoadLog::$log, 0, 4),
+        );
+        $this->assertGreaterThan(
+            array_search('loading:c', LoadLog::$log, true),
+            array_search('binding:p', LoadLog::$log, true),
+        );
+        $this->assertGreaterThan(
+            array_search('binding:p', LoadLog::$log, true),
+            array_search('binding:c', LoadLog::$log, true),
+        );
+    }
+
+    #[Test]
+    public function loading_state_is_visible_above_the_viewport(): void
+    {
+        // a page's loading() runs before any markup renders, so the
+        // app layout's bindings above <au-viewport> see the change
+        $au = new Aurelia();
+        $au->register(RouterConfiguration::class, MsgSvc::class);
+        $au->app(MsgApp::class, '<!doctype html><html><body><msg-app></msg-app></body></html>');
+        $r = $au->handle(new Request('GET', '/msg'));
+        $this->assertSame(200, $r->status);
+        $this->assertStringContainsString('MSG:set-by-loading|<au-viewport><s>msg</s></au-viewport>', $r->body);
+    }
+
+    #[Test]
+    public function child_can_load_false_denies_before_any_loading_runs(): void
+    {
+        LoadLog::$log = [];
+        $r = self::auRoot(DcApp::class, 'dc-app')->handle(new Request('GET', '/dc-parent/x'));
+        $this->assertSame(403, $r->status);
+        $this->assertSame(['canLoad:p', 'canLoad:c'], LoadLog::$log);
+    }
+
+    #[Test]
+    public function loading_redirect_returns_302_without_rendering(): void
+    {
+        $r = self::auRoot(RlApp::class, 'rl-app')->handle(new Request('GET', '/rl'));
+        $this->assertSame(302, $r->status);
+        $this->assertSame('/new/7', $r->headers['Location']);
+        $this->assertSame('', $r->body);
+    }
+
+    #[Test]
+    public function load_hooks_run_once_per_request(): void
+    {
+        CountedPage::$loadingCount = 0;
+        $r = self::auRoot(CountedApp::class, 'counted-app')->handle(new Request('GET', '/counted'));
+        $this->assertSame(200, $r->status);
+        $this->assertSame(1, CountedPage::$loadingCount);
+    }
+
+    #[Test]
+    public function sequential_handles_run_hooks_fresh_each_time(): void
+    {
+        CountedPage::$loadingCount = 0;
+        CountedPage::$ctorCount = 0;
+        $au = self::auRoot(CountedApp::class, 'counted-app');
+        $r1 = $au->handle(new Request('GET', '/counted'));
+        $this->assertSame(200, $r1->status);
+        $r2 = $au->handle(new Request('GET', '/counted'));
+        $this->assertSame(200, $r2->status);
+        $this->assertStringContainsString('<s>counted</s>', $r2->body);
+        // each request constructs + hooks a fresh view model
+        $this->assertSame(2, CountedPage::$loadingCount);
+        $this->assertSame(2, CountedPage::$ctorCount);
+    }
+
+    #[Test]
+    public function prepared_view_model_is_constructed_once_and_reused(): void
+    {
+        PrepCtorPage::$ctorCount = 0;
+        $r = self::auRoot(PrepCtorApp::class, 'prep-ctor-app')->handle(new Request('GET', '/prep'));
+        $this->assertSame(200, $r->status);
+        $this->assertSame(1, PrepCtorPage::$ctorCount);
+        $this->assertStringContainsString('prep', $r->body);
+    }
+
+    #[Test]
+    public function vm_injecting_controller_gets_the_rendering_controller(): void
+    {
+        CtrlPage::$sameVm = '';
+        $r = self::auRoot(CtrlApp::class, 'ctrl-app')->handle(new Request('GET', '/ctrl'));
+        $this->assertSame(200, $r->status);
+        $this->assertSame('same', CtrlPage::$sameVm);
+        $this->assertStringContainsString('<s>ctrl same</s>', $r->body);
+    }
+
+    #[Test]
+    public function lifecycle_hook_instances_are_shared_between_canLoad_and_binding(): void
+    {
+        SharedHook::$ids = [];
+        $au = new Aurelia();
+        $au->register(RouterConfiguration::class, SharedHook::class);
+        $au->app(HookIdApp::class, '<!doctype html><html><body><hook-id-app></hook-id-app></body></html>');
+        $r = $au->handle(new Request('GET', '/hid'));
+        $this->assertSame(200, $r->status);
+        $this->assertNotEmpty(SharedHook::$ids['canLoad'] ?? []);
+        $this->assertNotEmpty(SharedHook::$ids['binding'] ?? []);
+        // binding fires per controller; the page's own binding (the last
+        // one) must see the same hook instance that ran its canLoad
+        $this->assertSame(
+            SharedHook::$ids['canLoad'][0],
+            SharedHook::$ids['binding'][array_key_last(SharedHook::$ids['binding'])],
+        );
+    }
+
+    #[Test]
+    public function dom_injecting_page_keeps_render_time_hooks_and_blocks_child_prepare(): void
+    {
+        LoadLog::$log = [];
+        $r = self::auRoot(DomApp::class, 'dom-app')->handle(new Request('GET', '/dom/in'));
+        $this->assertSame(200, $r->status);
+        $this->assertStringContainsString('<b>IN</b>', $r->body);
+        // parent unprepared -> its hooks ran at render before its own
+        // binding; children of an unprepared node stay render-time too
+        $this->assertSame(['loading:p', 'binding:p', 'loading:c'], LoadLog::$log);
+    }
+
+    #[Test]
+    public function viewport_default_keeps_render_time_hooks(): void
+    {
+        LoadLog::$log = [];
+        $r = self::auRoot(DefHostApp::class, 'def-host-app')->handle(new Request('GET', '/def'));
+        $this->assertSame(200, $r->status);
+        $this->assertStringContainsString('<i>IN</i>', $r->body);
+        // the default node is created inside resolveViewport at render
+        // time — after the host's own binding ran
+        $this->assertSame(['binding:host', 'loading:inner'], LoadLog::$log);
+    }
 }
 
 // ================================================================ fixtures
@@ -889,5 +1034,260 @@ final class GSect
     GSect::class,
 ])]
 final class GuApp
+{
+}
+
+// ------------------------------------------ load-hook ordering fixtures
+
+final class LoadLog
+{
+    /** @var list<string> */
+    public static array $log = [];
+}
+
+#[CustomElement(name: 'lo-child-page', template: '<b>C${x}</b>')]
+final class LoChildPage
+{
+    public string $x = '';
+    public function canLoad(array $p): bool { LoadLog::$log[] = 'canLoad:c'; return true; }
+    public function loading(array $p): void { LoadLog::$log[] = 'loading:c'; $this->x = $p['x'] ?? ''; }
+    public function binding(): void { LoadLog::$log[] = 'binding:c'; }
+}
+
+#[CustomElement(name: 'lo-parent-page', template: '<p>P${id}|<au-viewport></au-viewport></p>')]
+#[Route(path: 'lo-parent/:id', routes: [
+    ['path' => 'lo-child/:x', 'component' => LoChildPage::class],
+])]
+final class LoParentPage
+{
+    public string $id = '';
+    public function canLoad(array $p): bool { LoadLog::$log[] = 'canLoad:p'; return true; }
+    public function loading(array $p): void { LoadLog::$log[] = 'loading:p'; $this->id = $p['id'] ?? ''; }
+    public function binding(): void { LoadLog::$log[] = 'binding:p'; }
+}
+
+#[CustomElement(name: 'lo-app', template: '<au-viewport></au-viewport>')]
+#[Route(routes: [LoParentPage::class])]
+final class LoApp
+{
+}
+
+final class MsgSvc
+{
+    public string $msg = 'initial';
+}
+
+#[CustomElement(name: 'msg-page', template: '<s>msg</s>')]
+#[Route(path: 'msg')]
+final class MsgPage
+{
+    public function __construct(private readonly MsgSvc $svc)
+    {
+    }
+
+    public function loading(array $p): void
+    {
+        $this->svc->msg = 'set-by-loading';
+    }
+}
+
+#[CustomElement(name: 'msg-app', template: 'MSG:${svc.msg}|<au-viewport></au-viewport>')]
+#[Route(routes: [
+    ['path' => '', 'component' => HomePage::class],
+    MsgPage::class,
+])]
+final class MsgApp
+{
+    public function __construct(public readonly MsgSvc $svc)
+    {
+    }
+}
+
+#[CustomElement(name: 'dc-deny-page', template: '<s>deny</s>')]
+final class DcDenyPage
+{
+    public function canLoad(array $p): bool { LoadLog::$log[] = 'canLoad:c'; return false; }
+}
+
+#[CustomElement(name: 'dc-parent-page', template: '<p>P<au-viewport></au-viewport></p>')]
+#[Route(path: 'dc-parent', routes: [
+    ['path' => 'x', 'component' => DcDenyPage::class],
+])]
+final class DcParentPage
+{
+    public function canLoad(array $p): bool { LoadLog::$log[] = 'canLoad:p'; return true; }
+    public function loading(array $p): void { LoadLog::$log[] = 'loading:p'; }
+}
+
+#[CustomElement(name: 'dc-app', template: '<au-viewport></au-viewport>')]
+#[Route(routes: [DcParentPage::class])]
+final class DcApp
+{
+}
+
+#[CustomElement(name: 'rl-page', template: '<s>rl</s>')]
+#[Route(path: 'rl')]
+final class RlPage
+{
+    public function __construct(private readonly Router $router)
+    {
+    }
+
+    public function loading(array $p): void
+    {
+        $this->router->redirect('/new/7');
+    }
+}
+
+#[CustomElement(name: 'rl-app', template: '<au-viewport></au-viewport>')]
+#[Route(routes: [RlPage::class])]
+final class RlApp
+{
+}
+
+#[CustomElement(name: 'counted-page', template: '<s>counted</s>')]
+#[Route(path: 'counted')]
+final class CountedPage
+{
+    public static int $loadingCount = 0;
+    public static int $ctorCount = 0;
+
+    public function __construct()
+    {
+        self::$ctorCount++;
+    }
+
+    public function loading(array $p): void
+    {
+        self::$loadingCount++;
+    }
+}
+
+#[CustomElement(name: 'counted-app', template: '<au-viewport></au-viewport>')]
+#[Route(routes: [CountedPage::class])]
+final class CountedApp
+{
+}
+
+#[CustomElement(name: 'prep-ctor-page', template: '<s>prep</s>')]
+#[Route(path: 'prep')]
+final class PrepCtorPage
+{
+    public static int $ctorCount = 0;
+
+    public function __construct()
+    {
+        self::$ctorCount++;
+    }
+
+    public function loading(array $p): void
+    {
+    }
+}
+
+#[CustomElement(name: 'prep-ctor-app', template: '<au-viewport></au-viewport>')]
+#[Route(routes: [PrepCtorPage::class])]
+final class PrepCtorApp
+{
+}
+
+#[CustomElement(name: 'ctrl-page', template: '<s>ctrl ${note}</s>')]
+#[Route(path: 'ctrl')]
+final class CtrlPage
+{
+    public static string $sameVm = '';
+    public string $note = 'none';
+
+    public function __construct(private readonly \Aurelia\RuntimeHtml\Controller $ctrl)
+    {
+    }
+
+    public function loading(array $p): void
+    {
+        self::$sameVm = $this->ctrl->viewModel === $this ? 'same' : 'diff';
+        $this->note = self::$sameVm;
+    }
+}
+
+#[CustomElement(name: 'ctrl-app', template: '<au-viewport></au-viewport>')]
+#[Route(routes: [CtrlPage::class])]
+final class CtrlApp
+{
+}
+
+#[LifecycleHooks]
+final class SharedHook
+{
+    /** @var array<string, list<int>> */
+    public static array $ids = [];
+
+    public function canLoad(object $vm, array $p): bool
+    {
+        self::$ids['canLoad'][] = spl_object_id($this);
+        return true;
+    }
+
+    public function binding(object $vm): void
+    {
+        self::$ids['binding'][] = spl_object_id($this);
+    }
+}
+
+#[CustomElement(name: 'hid-page', template: '<s>hid</s>')]
+#[Route(path: 'hid')]
+final class HidPage
+{
+}
+
+#[CustomElement(name: 'hook-id-app', template: '<au-viewport></au-viewport>')]
+#[Route(routes: [HidPage::class])]
+final class HookIdApp
+{
+}
+
+#[CustomElement(name: 'dom-inner-page', template: '<b>IN</b>')]
+final class DomInnerPage
+{
+    public function loading(array $p): void { LoadLog::$log[] = 'loading:c'; }
+}
+
+#[CustomElement(name: 'dom-parent-page', template: '<p>D<au-viewport></au-viewport></p>')]
+#[Route(path: 'dom', routes: [
+    ['path' => 'in', 'component' => DomInnerPage::class],
+])]
+final class DomParentPage
+{
+    public function __construct(private readonly ?\Dom\Element $el = null)
+    {
+    }
+
+    public function loading(array $p): void { LoadLog::$log[] = 'loading:p'; }
+    public function binding(): void { LoadLog::$log[] = 'binding:p'; }
+}
+
+#[CustomElement(name: 'dom-app', template: '<au-viewport></au-viewport>')]
+#[Route(routes: [DomParentPage::class])]
+final class DomApp
+{
+}
+
+#[CustomElement(name: 'def-inner-page', template: '<i>IN</i>')]
+final class DefInnerPage
+{
+    public function loading(array $p): void { LoadLog::$log[] = 'loading:inner'; }
+}
+
+#[CustomElement(name: 'def-host-page', template: '<au-viewport default="inner"></au-viewport>')]
+#[Route(path: 'def', routes: [
+    ['path' => 'inner', 'component' => DefInnerPage::class],
+])]
+final class DefHostPage
+{
+    public function binding(): void { LoadLog::$log[] = 'binding:host'; }
+}
+
+#[CustomElement(name: 'def-host-app', template: '<au-viewport></au-viewport>')]
+#[Route(routes: [DefHostPage::class])]
+final class DefHostApp
 {
 }
