@@ -263,8 +263,45 @@ final class TwigIntegrationTest extends TestCase
         $this->assertSame('a,b', $f->html());
     }
 
+    #[Test]
+    public function pathAppendsParamsToLiteralPaths(): void
+    {
+        $f = Fixture::twig(
+            '{{ path("/users", {page: 2}) }}|{{ path("/users?sort=asc#top", {page: 2}) }}',
+            [],
+            [RouterConfiguration::class],
+        );
+        $this->assertSame('/users?page=2|/users?sort=asc&amp;page=2#top', $f->html());
+    }
+
+    #[Test]
+    public function customizeReplacesTheAutoRegisteredEnvironment(): void
+    {
+        // Aurelia\Aurelia registers TwigConfiguration::create() itself;
+        // a later customize() must replace the Environment resolver —
+        // even after it has already been resolved once
+        $au = new \Aurelia\Aurelia();
+        $this->assertFalse($au->container()->get(\Twig\Environment::class)->isDebug());
+        $au->register(TwigConfiguration::customize(static function (\Aurelia\Twig\TwigOptions $o): void {
+            $o->debug = true;
+        }));
+        $this->assertTrue($au->container()->get(\Twig\Environment::class)->isDebug());
+    }
+
     // ---------------------------------------------------------------
     // validation
+
+    #[Test]
+    public function errorsFiltersByPropertyStringArgument(): void
+    {
+        // errors('email') is a property-only filter
+        $f = Fixture::twig(
+            '{% for e in errors("email") %}[{{ e }}]{% endfor %}',
+            new ValidatingEmailVm(),
+            [\Aurelia\ValidationHtml\ValidationHtmlConfiguration::class],
+        );
+        $this->assertSame('[Email bad.]', $f->html());
+    }
 
     #[Test]
     public function errorsFunctionReadsValidationResults(): void
@@ -497,6 +534,16 @@ final class ValidatingVm
     public function binding(\Aurelia\RuntimeHtml\Controller $ctrl): void
     {
         $ctrl->container?->get(\Aurelia\ValidationHtml\ValidationController::class)->addError('Bad field.', $this, 'field');
+    }
+}
+
+final class ValidatingEmailVm
+{
+    public function binding(\Aurelia\RuntimeHtml\Controller $ctrl): void
+    {
+        $vc = $ctrl->container?->get(\Aurelia\ValidationHtml\ValidationController::class);
+        $vc->addError('Email bad.', $this, 'email');
+        $vc->addError('Name bad.', $this, 'name');
     }
 }
 

@@ -29,12 +29,10 @@ final class TwigEnvironmentFactory
             : new TwigOptions();
         assert($options instanceof TwigOptions);
 
-        $loader = new AureliaLoader();
-        if ($container->has(TemplateRoots::class, true)) {
-            foreach ($container->get(TemplateRoots::class)->all() as $dir) {
-                $loader->addPath($dir);
-            }
-        }
+        $roots = $container->has(TemplateRoots::class, true)
+            ? $container->get(TemplateRoots::class)
+            : null;
+        $loader = new AureliaLoader($roots);
         foreach ($options->paths as $dir) {
             $loader->addPath($dir);
         }

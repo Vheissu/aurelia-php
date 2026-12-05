@@ -51,6 +51,13 @@ final class TwigConfiguration
                 }
                 Registration::instance(TwigOptions::class, $this->options)->register($container);
 
+                // replace an earlier Environment resolver wholesale —
+                // a second registerResolver would merge into an
+                // ArrayStrategy where the first keeps winning
+                if ($container->has(Environment::class, false)) {
+                    $container->deregister(Environment::class);
+                }
+
                 // root-container lazy singleton — one compiled-template
                 // cache across requests, converters resolved per render
                 $container->registerResolver(Environment::class, new class implements ResolverInterface {

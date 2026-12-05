@@ -1389,7 +1389,7 @@ final class Rendering
      * containerless) plus its content.
      *
      * @param array<string, mixed> $props property name => value; coerced via BindableDefinition
-     * @param array<string, string|true> $hostAttributes plain attributes rendered on the host tag
+     * @param array<string, mixed> $hostAttributes plain attributes rendered on the host tag
      * @param array<string, string> $slots slot name => rendered HTML
      * @param Container|null $container routed-node container; default: component container derived from $parent
      * @param callable|null $beforeBind router canLoad/loading, same as activateRoutedComponent
@@ -1405,6 +1405,7 @@ final class Rendering
         ?callable $beforeBind = null,
         ?object $viewModel = null,
         ?Controller $prepared = null,
+        bool $wrapHost = true,
     ): string {
         if ($definition->viewEngine !== null) {
             $ctrl = $this->hydrateEngineComponent($parent, $definition, $props, $slots, $container, $viewModel, $beforeBind, $prepared);
@@ -1412,13 +1413,13 @@ final class Rendering
             $bc = $ctrl->viewModel ?? new \stdClass();
             $this->activate($ctrl, $parent->scope ?? Scope::create($bc), $session);
             $html = $ctrl->engineOutput ?? '';
-            if ($definition->containerless) {
+            if ($definition->containerless || !$wrapHost) {
                 return $html;
             }
             return self::openTag($definition->name, $hostAttributes) . $html . '</' . $definition->name . '>';
         }
 
-        return $this->renderDomComponent($parent, $definition, $props, $hostAttributes, $slots, $container, $beforeBind, $viewModel, $prepared);
+        return $this->renderDomComponent($parent, $definition, $props, $hostAttributes, $slots, $container, $beforeBind, $viewModel, $prepared, $wrapHost);
     }
 
     /**
@@ -1488,7 +1489,7 @@ final class Rendering
      * `<au-slot>` as static, already-compiled definitions.
      *
      * @param array<string, mixed> $props
-     * @param array<string, string|true> $hostAttributes
+     * @param array<string, mixed> $hostAttributes
      * @param array<string, string> $slots
      */
     private function renderDomComponent(
@@ -1501,6 +1502,7 @@ final class Rendering
         ?callable $beforeBind,
         ?object $viewModel,
         ?Controller $prepared = null,
+        bool $wrapHost = true,
     ): string {
         if ($prepared !== null) {
             $elContainer = $prepared->container;
@@ -1520,10 +1522,13 @@ final class Rendering
 
         $host = $doc->createElement($definition->name !== '' ? $definition->name : 'div');
         foreach ($hostAttributes as $attr => $value) {
+            if ($value === false || $value === null) {
+                continue;
+            }
             if ($value === true) {
                 $host->setAttribute($attr, '');
             } else {
-                $host->setAttribute($attr, $value);
+                $host->setAttribute($attr, (string) $value);
             }
         }
 
@@ -1598,18 +1603,22 @@ final class Rendering
         $this->flushPending($session);
 
         OutputNormalizer::clean($host);
-        return $definition->containerless ? $host->innerHTML : (string) $doc->saveHtml($host);
+        return ($definition->containerless || !$wrapHost) ? $host->innerHTML : (string) $doc->saveHtml($host);
     }
 
     /**
-     * `<name attr="v" bare>` — attribute values are escaped.
+     * `<name attr="v" bare>` — `false`/`null` attributes are skipped,
+     * `true` is bare, other values are stringified and escaped.
      *
-     * @param array<string, string|true> $attrs
+     * @param array<string, mixed> $attrs
      */
     private static function openTag(string $name, array $attrs): string
     {
         $tag = '<' . $name;
         foreach ($attrs as $attr => $value) {
+            if ($value === false || $value === null) {
+                continue;
+            }
             if ($value === true) {
                 $tag .= ' ' . $attr;
             } else {

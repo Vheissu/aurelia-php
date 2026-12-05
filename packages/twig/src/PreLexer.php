@@ -53,7 +53,7 @@ final class PreLexer
                 continue;
             }
             if (substr($code, $i, 2) === '{{') {
-                $end = strpos($code, '}}', $i + 2);
+                $end = $this->scanPrintTagEnd($code, $i + 2);
                 $out .= $end === false ? substr($code, $i) : substr($code, $i, $end + 2 - $i);
                 $i = $end === false ? $n : $end + 2;
                 continue;
@@ -131,30 +131,29 @@ final class PreLexer
     /** `{% ... %}` handling: verbatim, named-slot blocks, or plain copy. */
     private function consumeBlockTag(string $code, int $i, string &$out): int
     {
-        if (!preg_match('/\G{%\s*(-?)([a-z_]+)(.*?)%}/s', $code, $m, 0, $i)) {
+        if (!preg_match('/\G{%\s*-?\s*([a-z_]+)(.*?)%}/s', $code, $m, 0, $i)) {
             // not a full tag — copy up to %}
             $end = strpos($code, '%}', $i + 2);
             $out .= $end === false ? substr($code, $i) : substr($code, $i, $end + 2 - $i);
             return $end === false ? strlen($code) : $end + 2;
         }
-        $tag = $m[2];
+        $tag = $m[1];
         $whole = $m[0];
         $after = $i + strlen($whole);
 
         if ($tag === 'verbatim') {
-            $end = stripos($code, '{% endverbatim %}', $after);
-            if ($end === false) {
+            if (!preg_match('/\{%-?\s*endverbatim\s*-?%\}/i', $code, $vm, PREG_OFFSET_CAPTURE, $after)) {
                 $out .= substr($code, $i);
                 return strlen($code);
             }
-            $close = substr($code, $end, strlen('{% endverbatim %}'));
-            $out .= substr($code, $i, $end + strlen($close) - $i);
-            return $end + strlen($close);
+            $end = $vm[0][1] + strlen($vm[0][0]);
+            $out .= substr($code, $i, $end - $i);
+            return $end;
         }
 
         $top = end($this->stack);
 
-        if ($tag === 'block' && $top !== false && preg_match('/^\s*([A-Za-z0-9_-]+)/', $m[3], $bm)) {
+        if ($tag === 'block' && $top !== false && preg_match('/^\s*([A-Za-z0-9_-]+)/', $m[2], $bm)) {
             // named slot inside a component body — capture into that
             // slot until the matching {% endblock %}
             $slot = strtolower($bm[1]);
@@ -274,7 +273,7 @@ final class PreLexer
             if (!$selfClose) {
                 // these take no body — an explicit </name> close is
                 // consumed; only whitespace may sit between the tags
-                return $this->consumeEmptyClose($code, $j, $name);
+                return $this->consumeEmptyClose($code, $j, $name, $out);
             }
             return $j;
         }
@@ -368,10 +367,48 @@ final class PreLexer
 
     private function lit(string $s): string
     {
-        if ($s === '') {
-            return '';
-        }
         return "'" . str_replace(['\\', "'"], ['\\\\', "\\'"], $s) . "'";
+    }
+
+    /**
+     * End offset of a `{{ ... }}` print tag: skips single- and
+     * double-quoted strings (backslash escapes honoured) and tracks
+     * `{`/`}` depth so nested hashes like `{{ {a: {b: 1}} }}` and
+     * strings containing `}}` do not end the tag early.
+     */
+    private function scanPrintTagEnd(string $code, int $from): int|false
+    {
+        $n = strlen($code);
+        $depth = 0;
+        for ($i = $from; $i < $n; $i++) {
+            $c = $code[$i];
+            if ($c === "'" || $c === '"') {
+                $q = $c;
+                for ($i++; $i < $n; $i++) {
+                    if ($code[$i] === '\\') {
+                        $i++;
+                        continue;
+                    }
+                    if ($code[$i] === $q) {
+                        break;
+                    }
+                }
+                continue;
+            }
+            if ($c === '{') {
+                $depth++;
+                continue;
+            }
+            if ($c === '}') {
+                if ($depth === 0 && $i + 1 < $n && $code[$i + 1] === '}') {
+                    return $i;
+                }
+                if ($depth > 0) {
+                    $depth--;
+                }
+            }
+        }
+        return false;
     }
 
     /** @param list<array{0: string, 1: string|true}> $attrs */
@@ -390,13 +427,25 @@ final class PreLexer
 
     /**
      * After a non-self-closing <au-viewport>/<au-compose>: consume the
-     * matching close tag when it follows. Whitespace between the tags is
-     * fine; non-whitespace content is a syntax error at its line. When
-     * no close tag exists the open tag stands alone.
+     * matching close tag when it immediately follows. Whitespace between
+     * the tags is fine; non-whitespace content is a syntax error at its
+     * line. When no close tag exists — or another `<name` opens first,
+     * in which case this tag stands alone and the close belongs to the
+     * inner one — the offset is returned unchanged.
      */
-    private function consumeEmptyClose(string $code, int $j, string $name): int
+    private function consumeEmptyClose(string $code, int $j, string $name, string &$out): int
     {
-        if (!preg_match('!</' . preg_quote($name, '!') . '\s*>!', $code, $m, PREG_OFFSET_CAPTURE, $j)) {
+        if (!preg_match('!<(/?)' . preg_quote($name, '!') . '(?=[\s/>])!', $code, $m, PREG_OFFSET_CAPTURE, $j)) {
+            return $j;
+        }
+        if ($m[1][0] === '') {
+            // another opening <name comes first — its close tag is its
+            // own, not ours
+            return $j;
+        }
+        if (!preg_match('!\G</' . preg_quote($name, '!') . '\s*>!', $code, $cm, 0, $m[0][1])) {
+            // `</name` without a clean `>` — not a valid close tag;
+            // leave it as literal output and stand alone
             return $j;
         }
         $between = substr($code, $j, $m[0][1] - $j);
@@ -406,7 +455,9 @@ final class PreLexer
                 $this->lineOf($code, $j + (strlen($between) - strlen(ltrim($between)))),
             );
         }
-        return $m[0][1] + strlen($m[0][0]);
+        $end = $m[0][1] + strlen($cm[0]);
+        $out .= $this->linePad(substr($code, $j, $end - $j));
+        return $end;
     }
 
     /** Replace newlines in consumed source with a same-line-count comment. */

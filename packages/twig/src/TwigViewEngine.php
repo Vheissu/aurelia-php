@@ -67,6 +67,11 @@ final class TwigViewEngine implements ViewEngineInterface
         $def = $controller->definition;
         $loader = $env->getLoader();
         if ($def instanceof ElementComponentDefinition && $def->templateFile !== null) {
+            if ($loader instanceof AureliaLoader) {
+                // component views are discovered files — allow them
+                // explicitly so absolute names can't load anything else
+                $loader->allowFile($def->templateFile);
+            }
             return $def->templateFile;
         }
         if ($def instanceof ElementComponentDefinition && is_string($def->template)) {

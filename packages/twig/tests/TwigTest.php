@@ -635,6 +635,116 @@ final class TwigTest extends TestCase
         );
         $this->assertSame(['binding', 'bound', 'attaching', 'attached'], $hooks->order);
     }
+
+    // ---------------------------------------------------------------
+    // pre-lexer regressions
+
+    #[Test]
+    public function emptyStringAttributeRendersAsEmptyString(): void
+    {
+        $f = Fixture::twig('<twig-card title="" />', [], [TwigCard::class]);
+        $this->assertSame('<twig-card><i></i></twig-card>', $f->html());
+    }
+
+    #[Test]
+    public function verbatimWithWhitespaceControlPassesThrough(): void
+    {
+        $f = Fixture::twig('A{%- verbatim -%}<fake-comp>x</fake-comp>{%- endverbatim -%}B');
+        $this->assertSame('A<fake-comp>x</fake-comp>B', $f->html());
+    }
+
+    #[Test]
+    public function printTagsWithNestedHashesAndBraceStringsPassThrough(): void
+    {
+        // `}}` inside a string and `{`/`}` nesting must not end the tag
+        $f = Fixture::twig("{{ {a: {b: 1}}.a.b }}|{{ '}}' ~ '<twig-card />' }}");
+        $this->assertSame('1|}}&lt;twig-card /&gt;', $f->html());
+    }
+
+    #[Test]
+    public function unclosedViewportDoesNotStealLaterCloseTag(): void
+    {
+        // the first <au-viewport> stands alone — the explicit close tag
+        // belongs to the second one, not the first
+        $f = Fixture::twig('<au-viewport name="a"><au-viewport name="b"></au-viewport>');
+        $this->assertSame('', $f->html());
+    }
+
+    #[Test]
+    public function hasSlotIsFalseForMissingAndWhitespaceOnlySlots(): void
+    {
+        $def = new ElementComponentDefinition(
+            name: 'twig-def',
+            type: \Aurelia\RuntimeHtml\HtmlOnlyElement::class,
+            template: '{% if has_slot("default") %}[{{ slot("default") }}]{% else %}EMPTY{% endif %}{% if has_slot("foot") %}[F]{% endif %}',
+            needsCompile: false,
+            viewEngine: 'twig',
+        );
+        $this->assertSame('<twig-def>EMPTY</twig-def>', Fixture::twig('<twig-def></twig-def>', [], [$def])->html());
+        // only a named block projected — the whitespace default is not a slot
+        $this->assertSame('<twig-def>EMPTY[F]</twig-def>', Fixture::twig('<twig-def>  {% block foot %}x{% endblock %}</twig-def>', [], [$def])->html());
+        $this->assertSame('<twig-def>[body]</twig-def>', Fixture::twig('<twig-def>body</twig-def>', [], [$def])->html());
+    }
+
+    #[Test]
+    public function passthroughElementOmitsFalseAndNullAndEmitsBareTrue(): void
+    {
+        $f = Fixture::twig('<x-custom :disabled="false" :hidden="null" :count="3" active />');
+        $this->assertSame('<x-custom count="3" active=""></x-custom>', $f->html());
+    }
+
+    #[Test]
+    public function hostAttributesOnHtmlComponentSkipFalseAndNullAndStringify(): void
+    {
+        // int/false/null attribute values used to hit setAttribute(int)
+        // / htmlspecialchars(null) — now: omit, omit, stringify
+        $f = Fixture::twig(
+            '<html-card :data-id="42" :hidden="false" :data-title="null" />',
+            [],
+            [HtmlCard::class],
+        );
+        $this->assertSame('<html-card data-id="42"><b></b></html-card>', $f->html());
+    }
+
+    // ---------------------------------------------------------------
+    // loader security
+
+    #[Test]
+    public function loaderRejectsAbsolutePathsOutsideSearchPaths(): void
+    {
+        $this->expectException(\Twig\Error\LoaderError::class);
+        Fixture::twig("{% include '/etc/passwd' %}")->html();
+    }
+
+    #[Test]
+    public function loaderRejectsTraversalOutsideSearchPaths(): void
+    {
+        $this->expectException(\Twig\Error\LoaderError::class);
+        Fixture::twig("{% include '../../composer.json' %}")->html();
+    }
+
+    #[Test]
+    public function loaderLoadsTemplatesInsideConfiguredPaths(): void
+    {
+        $dir = sys_get_temp_dir() . '/au-twig-tpl-' . uniqid();
+        mkdir($dir . '/sub', 0777, true);
+        file_put_contents($dir . '/sub/included.html.twig', 'FROM-INCLUDE');
+        try {
+            // customize() replaces the auto-registered create() options
+            $f = Fixture::twig(
+                "{% include 'sub/included.html.twig' %}",
+                [],
+                [TwigConfiguration::customize(static function (\Aurelia\Twig\TwigOptions $o) use ($dir): void {
+                    $o->paths = [$dir];
+                })],
+            );
+            $this->assertSame('FROM-INCLUDE', $f->html());
+        } finally {
+            unlink($dir . '/sub/included.html.twig');
+            rmdir($dir . '/sub');
+            rmdir($dir);
+        }
+    }
 }
 
 #[ValueConverter(name: 'shout')]

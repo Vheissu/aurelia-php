@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Aurelia\Twig;
 
+use Aurelia\RuntimeHtml\TemplateRoots;
 use Twig\Loader\LoaderInterface;
 use Twig\Source;
 
@@ -12,12 +13,12 @@ use Twig\Source;
  *
  *  - inline templates (attributes/definitions carrying a `template`
  *    string) register under a synthetic `__au_inline_<hash>` name;
- *  - template names that are absolute filesystem paths load directly —
- *    discovered views are stored on the definition as absolute paths,
- *    so `.twig` siblings always load even when the file lives outside
- *    every configured search path;
- *  - everything else falls through to a chain loader over the
- *    configured search paths (FilesystemLoader semantics).
+ *  - template names that are absolute filesystem paths load only when
+ *    explicitly allowed (a discovered component's `templateFile`) or
+ *    located under a search path;
+ *  - everything else resolves inside the configured search paths plus
+ *    the discovered `TemplateRoots` — path traversal outside them is
+ *    rejected.
  */
 final class AureliaLoader implements LoaderInterface
 {
@@ -27,9 +28,15 @@ final class AureliaLoader implements LoaderInterface
     /** @var list<string> */
     private array $paths = [];
 
+    /** @var array<string, true> explicitly allowed absolute file paths */
+    private array $allowedFiles = [];
+
     /** @var array<string, string> resolved name → absolute path cache */
-    /** @var array<string, string|false> */
     private array $pathCache = [];
+
+    public function __construct(private readonly ?TemplateRoots $roots = null)
+    {
+    }
 
     /** Record an inline template source; returns its synthetic name. */
     public function addInline(string $source): string
@@ -41,10 +48,20 @@ final class AureliaLoader implements LoaderInterface
         return $name;
     }
 
+    /** Permit an absolute-path template name (a discovered component view). */
+    public function allowFile(string $path): void
+    {
+        $real = realpath($path);
+        if (is_string($real) && is_file($real)) {
+            $this->allowedFiles[$real] = true;
+        }
+    }
+
     public function addPath(string $path): void
     {
         if (!in_array($path, $this->paths, true)) {
             $this->paths[] = $path;
+            $this->pathCache = [];
         }
     }
 
@@ -52,6 +69,12 @@ final class AureliaLoader implements LoaderInterface
     public function paths(): array
     {
         return $this->paths;
+    }
+
+    /** @return list<string> */
+    private function allPaths(): array
+    {
+        return array_values(array_unique([...$this->paths, ...($this->roots?->all() ?? [])]));
     }
 
     public function getSourceContext(string $name): Source
@@ -99,28 +122,62 @@ final class AureliaLoader implements LoaderInterface
             return $this->pathCache[$name];
         }
         $result = false;
-        if (str_starts_with($name, '/') || str_starts_with($name, '@')) {
-            $result = is_file($name) ? $name : false;
+        if ($name === '' || str_contains($name, "\0")) {
+            $result = false;
+        } elseif (str_starts_with($name, '/')) {
+            // absolute names load only when explicitly allowed (a
+            // component templateFile) or inside a search path
+            $real = realpath($name);
+            if ($real !== false && is_file($real)
+                && (isset($this->allowedFiles[$real]) || $this->isUnderPaths($real))) {
+                $result = $real;
+            }
         } elseif (str_contains($name, '/')) {
-            // names like 'pages/users.twig' resolve inside search paths
-            foreach ($this->paths as $dir) {
-                $file = $dir . '/' . $name;
-                if (is_file($file)) {
-                    $result = $file;
+            // names like 'pages/users.twig' resolve inside search
+            // paths; traversal outside them is rejected
+            foreach ($this->allPaths() as $dir) {
+                $real = realpath($dir . '/' . $name);
+                if ($real !== false && is_file($real) && $this->isInsideDir($real, $dir)) {
+                    $result = $real;
                     break;
                 }
             }
         } else {
             // bare names ('user-card.twig') search every path
-            foreach ($this->paths as $dir) {
-                $found = $this->findIn($dir, $name);
-                if ($found !== null) {
-                    $result = $found;
-                    break;
+            if ($name === '.' || $name === '..') {
+                $result = false;
+            } else {
+                foreach ($this->allPaths() as $dir) {
+                    $found = $this->findIn($dir, $name);
+                    if ($found !== null) {
+                        $result = $found;
+                        break;
+                    }
                 }
             }
         }
-        return $this->pathCache[$name] = $result;
+        // cache hits only — a miss must not stick if roots grow later
+        if ($result !== false) {
+            $this->pathCache[$name] = $result;
+        }
+        return $result;
+    }
+
+    private function isUnderPaths(string $real): bool
+    {
+        foreach ($this->allPaths() as $dir) {
+            if ($this->isInsideDir($real, $dir)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function isInsideDir(string $real, string $dir): bool
+    {
+        $root = realpath($dir);
+        return is_string($root)
+            && str_starts_with($real, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR);
     }
 
     /**

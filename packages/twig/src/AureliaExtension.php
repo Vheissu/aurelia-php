@@ -134,11 +134,14 @@ final class AureliaExtension extends AbstractExtension
     {
         $html = '<' . $name;
         foreach ($attrs as $attrName => $value) {
+            if ($value === false || $value === null) {
+                continue;
+            }
             $attr = ltrim((string) $attrName, ':');
             if ($value === true) {
                 $html .= ' ' . $attr;
             } else {
-                $html .= ' ' . $attr . '="' . htmlspecialchars((string) $value, ENT_QUOTES) . '"';
+                $html .= ' ' . $attr . '="' . htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
             }
         }
         return $html . '>' . ($slots['default'] ?? '') . '</' . $name . '>';
@@ -203,7 +206,11 @@ final class AureliaExtension extends AbstractExtension
     /** @param array<string, mixed> $context */
     public function auSlot(array $context, string $name, string|\Stringable $fallback = ''): \Stringable|string
     {
-        return $this->au($context)->slots[$name] ?? $fallback;
+        $slot = $this->au($context)->slots[$name] ?? null;
+        if ($slot === null || trim((string) $slot) === '') {
+            return $fallback;
+        }
+        return $slot;
     }
 
     /** @param array<string, mixed> $context */
@@ -216,7 +223,7 @@ final class AureliaExtension extends AbstractExtension
     public function hasSlot(array $context, string $name = 'default'): bool
     {
         $slot = $this->au($context)->slots[$name] ?? null;
-        return $slot !== null && $slot !== '';
+        return $slot !== null && trim((string) $slot) !== '';
     }
 
     // ------------------------------------------------------------------
@@ -276,16 +283,8 @@ final class AureliaExtension extends AbstractExtension
             $resolution->beforeBind,
             null,
             $resolution->prepared,
+            wrapHost: false,
         );
-        // strip the component's own host tag — in the DOM path the
-        // routed component renders *inside* the au-viewport element
-        $defName = $resolution->definition->name;
-        if (!$resolution->definition->containerless
-            && str_starts_with($inner, '<' . $defName)
-            && str_ends_with($inner, '</' . $defName . '>')
-        ) {
-            $inner = substr($inner, strpos($inner, '>') + 1, -strlen('</' . $defName . '>'));
-        }
         $tag = '<au-viewport' . ($name === 'default' ? '' : ' name="' . htmlspecialchars($name, ENT_QUOTES) . '"') . '>';
         return $tag . $inner . '</au-viewport>';
     }
@@ -343,6 +342,13 @@ final class AureliaExtension extends AbstractExtension
     private function instruction(string $route, array $params): mixed
     {
         if (str_starts_with($route, '/') || str_starts_with($route, './') || str_starts_with($route, '../')) {
+            if ($params !== []) {
+                // path routes still carry params — as the query string,
+                // inserted before any #fragment
+                [$path, $fragment] = array_pad(explode('#', $route, 2), 2, '');
+                $route = $path . (str_contains($path, '?') ? '&' : '?') . http_build_query($params)
+                    . ($fragment === '' ? '' : '#' . $fragment);
+            }
             return $route;
         }
         return ViewportInstruction::create(['component' => $route, 'params' => $params !== [] ? $params : null]);
@@ -413,15 +419,23 @@ final class AureliaExtension extends AbstractExtension
 
     /**
      * errors() → ValidationErrors list; errors(object) / errors(object,
-     * property) filter by target and property, mirroring
-     * validation-controller.resultObjects matching (object identity;
-     * property name).
+     * property) filter by target and property; errors('property') is a
+     * property-only filter — mirroring validation-controller
+     * resultObjects matching (object identity; property name).
      *
      * @param array<string, mixed> $context
      * @return list<string>
      */
-    public function errors(array $context, ?object $object = null, ?string $property = null): array
+    public function errors(array $context, object|string|null $objectOrProperty = null, ?string $property = null): array
     {
+        $object = null;
+        if (is_string($objectOrProperty)) {
+            if ($property === null) {
+                $property = $objectOrProperty;
+            }
+        } else {
+            $object = $objectOrProperty;
+        }
         $container = $this->au($context)->container;
         $class = \Aurelia\ValidationHtml\ValidationController::class;
         if (!$container->has($class, true)) {
