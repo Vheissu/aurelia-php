@@ -1,0 +1,14 @@
+{
+    "name": "aurelia/template-compiler",
+    "description": "Template compiler for Aurelia PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "ext-dom": "*",
+        "aurelia/kernel": "*",
+        "aurelia/expression-parser": "*"
+    },
+    "autoload": { "psr-4": { "Aurelia\\TemplateCompiler\\": "src/" } },
+    "autoload-dev": { "psr-4": { "Aurelia\\TemplateCompiler\\Tests\\": "tests/" } }
+}

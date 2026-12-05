@@ -1,0 +1,14 @@
+{
+    "name": "aurelia/runtime",
+    "description": "Scope model and AST evaluator with JavaScript semantics for Aurelia PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "ext-mbstring": "*",
+        "aurelia/kernel": "*",
+        "aurelia/expression-parser": "*"
+    },
+    "autoload": { "psr-4": { "Aurelia\\Runtime\\": "src/" } },
+    "autoload-dev": { "psr-4": { "Aurelia\\Runtime\\Tests\\": "tests/" } }
+}

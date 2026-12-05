@@ -1,0 +1,7 @@
+parameters:
+    level: 8
+    rememberPossiblyImpureFunctionValues: false
+    paths:
+        - packages
+    excludePaths:
+        - packages/*/tests/*

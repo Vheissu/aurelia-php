@@ -1,0 +1,34 @@
+{
+    "name": "aurelia/aurelia",
+    "description": "Meta package: Aurelia application preconfigured with StandardConfiguration",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "aurelia/kernel": "*",
+        "aurelia/expression-parser": "*",
+        "aurelia/runtime": "*",
+        "aurelia/template-compiler": "*",
+        "aurelia/runtime-html": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Aurelia\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aurelia\\Tests\\": "tests/"
+        }
+    },
+    "suggest": {
+        "aurelia/router": "URL routing, viewports, load/href attributes",
+        "aurelia/validation": "Validation rules and the validation controller",
+        "aurelia/validation-html": "& validate behavior, validation-errors, validation-container",
+        "aurelia/i18n": "Translations, t attribute, nf/df/rt converters",
+        "aurelia/state": "Store, .state, & state, #[FromState]",
+        "aurelia/dialog": "Native <dialog> support: DialogService, DialogController, activate/canActivate",
+        "aurelia/fetch-client": "HttpClient with interceptors, retry and cache (ext-curl)",
+        "aurelia/validation-i18n": "Translated validation messages via aurelia/i18n"
+    }
+}

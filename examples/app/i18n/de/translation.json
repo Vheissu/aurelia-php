@@ -1,0 +1,16 @@
+{
+  "home": { "title": "Willkommen", "intro": "Eine serverseitige Aurelia-Anwendung, gerendert von PHP.", "cta": "Benutzer ansehen" },
+  "users": { "title": "Benutzer", "add": "In den Warenkorb", "registered": "registrierte Benutzer" },
+  "user": { "id_label": "Benutzer-ID:", "back": "Zurück zu Benutzern", "delete": "Löschen", "registered": "Mitglied seit" },
+  "contact": { "title": "Kontakt", "name": "Name", "email": "E-Mail", "message": "Nachricht", "send": "Senden", "sent": "Danke — Ihre Nachricht wurde gesendet." },
+  "dialog": { "question": "Diesen Benutzer löschen?", "confirm": "Löschen", "cancel": "Abbrechen" },
+  "validation": {
+    "required": "${$displayName} ist ein Pflichtfeld.",
+    "minLength": "${$displayName} muss mindestens ${$rule.length} Zeichen lang sein.",
+    "name": "Name",
+    "message": "Nachricht"
+  },
+  "cart": "Warenkorb: ",
+  "footer": "Gerendert von Aurelia PHP um",
+  "notfound": { "text": "ist hier keine Seite.", "home": "Zur Startseite" }
+}

@@ -1,0 +1,16 @@
+{
+    "name": "aurelia/state",
+    "description": "State management (Store) for Aurelia PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "aurelia/kernel": "*",
+        "aurelia/expression-parser": "*",
+        "aurelia/runtime": "*",
+        "aurelia/template-compiler": "*",
+        "aurelia/runtime-html": "*"
+    },
+    "autoload": { "psr-4": { "Aurelia\\State\\": "src/" } },
+    "autoload-dev": { "psr-4": { "Aurelia\\State\\Tests\\": "tests/" } }
+}

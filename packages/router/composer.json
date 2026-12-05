@@ -1,0 +1,24 @@
+{
+    "name": "aurelia/router",
+    "description": "Server-side router for Aurelia PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "aurelia/kernel": "*",
+        "aurelia/route-recognizer": "*",
+        "aurelia/runtime": "*",
+        "aurelia/runtime-html": "*",
+        "aurelia/template-compiler": "*",
+        "php": ">=8.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Aurelia\\Router\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aurelia\\Router\\Tests\\": "tests/"
+        }
+    }
+}

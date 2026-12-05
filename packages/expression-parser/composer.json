@@ -1,0 +1,13 @@
+{
+    "name": "aurelia/expression-parser",
+    "description": "Binding expression lexer/parser and AST for Aurelia PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "ext-mbstring": "*",
+        "aurelia/kernel": "*"
+    },
+    "autoload": { "psr-4": { "Aurelia\\ExpressionParser\\": "src/" } },
+    "autoload-dev": { "psr-4": { "Aurelia\\ExpressionParser\\Tests\\": "tests/" } }
+}

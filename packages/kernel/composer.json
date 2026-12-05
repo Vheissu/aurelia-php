@@ -1,0 +1,23 @@
+{
+    "name": "aurelia/kernel",
+    "description": "DI container, EventAggregator, logger and string utilities for Aurelia PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "psr/container": "^2.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Aurelia\\Kernel\\": "src/"
+        },
+        "files": [
+            "src/functions.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aurelia\\Kernel\\Tests\\": "tests/"
+        }
+    }
+}

@@ -1,0 +1,22 @@
+{
+    "name": "aurelia/validation",
+    "description": "Validation rules and validator for Aurelia PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "aurelia/kernel": "*",
+        "aurelia/expression-parser": "*",
+        "aurelia/runtime": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Aurelia\\Validation\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aurelia\\Validation\\Tests\\": "tests/"
+        }
+    }
+}

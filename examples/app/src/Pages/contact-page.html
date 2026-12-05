@@ -1,0 +1,22 @@
+<page-layout>
+  <h1 t="contact.title"></h1>
+  <div if.bind="sent" class="notice" t="contact.sent"></div>
+  <form method="post" action="/contact" if.bind="!sent">
+    <div validation-errors.from-view="nameErrors" class="field">
+      <label for="name" t="contact.name"></label>
+      <input id="name" name="name" value.bind="form.name & validate">
+      <span class="err" repeat.for="e of nameErrors">${e.result.message}</span>
+    </div>
+    <div validation-errors.from-view="emailErrors" class="field">
+      <label for="email" t="contact.email"></label>
+      <input id="email" name="email" value.bind="form.email & validate">
+      <span class="err" repeat.for="e of emailErrors">${e.result.message}</span>
+    </div>
+    <div validation-errors.from-view="messageErrors" class="field">
+      <label for="message" t="contact.message"></label>
+      <textarea id="message" name="message" value.bind="form.message & validate"></textarea>
+      <span class="err" repeat.for="e of messageErrors">${e.result.message}</span>
+    </div>
+    <button type="submit" t="contact.send"></button>
+  </form>
+</page-layout>

@@ -1,0 +1,16 @@
+{
+    "name": "aurelia/validation-html",
+    "description": "Validation rendering integration for Aurelia PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "aurelia/kernel": "*",
+        "aurelia/expression-parser": "*",
+        "aurelia/runtime": "*",
+        "aurelia/runtime-html": "*",
+        "aurelia/validation": "*"
+    },
+    "autoload": { "psr-4": { "Aurelia\\ValidationHtml\\": "src/" } },
+    "autoload-dev": { "psr-4": { "Aurelia\\ValidationHtml\\Tests\\": "tests/" } }
+}

@@ -1,0 +1,25 @@
+{
+    "name": "aurelia/cli",
+    "description": "Command line tooling for Aurelia PHP: project scaffolding, resource generators, route table, optimize manifest and dev server",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "aurelia/router": "*",
+        "aurelia/runtime-html": "*",
+        "aurelia/template-compiler": "*",
+        "php": ">=8.5"
+    },
+    "bin": [
+        "bin/aurelia"
+    ],
+    "autoload": {
+        "psr-4": {
+            "Aurelia\\Cli\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aurelia\\Cli\\Tests\\": "tests/"
+        }
+    }
+}

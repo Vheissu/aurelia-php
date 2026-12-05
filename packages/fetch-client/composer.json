@@ -1,0 +1,21 @@
+{
+    "name": "aurelia/fetch-client",
+    "description": "Server-side HTTP client for Aurelia PHP - fetch() API with interceptors, retries and caching over ext-curl.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "ext-curl": "*",
+        "aurelia/kernel": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Aurelia\\FetchClient\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aurelia\\FetchClient\\Tests\\": "tests/"
+        }
+    }
+}

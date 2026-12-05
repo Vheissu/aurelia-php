@@ -1,0 +1,73 @@
+{
+    "name": "aurelia/php",
+    "description": "Server-side PHP port of the Aurelia 2 framework (monorepo root)",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "ext-dom": "*",
+        "ext-mbstring": "*",
+        "psr/container": "^2.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "12.5.45",
+        "phpstan/phpstan": "2.3.7"
+    },
+    "autoload": {
+        "psr-4": {
+            "Aurelia\\": "packages/aurelia/src/",
+            "Aurelia\\Cli\\": "packages/cli/src/",
+            "Aurelia\\Dialog\\": "packages/dialog/src/",
+            "Aurelia\\ExpressionParser\\": "packages/expression-parser/src/",
+            "Aurelia\\FetchClient\\": "packages/fetch-client/src/",
+            "Aurelia\\I18n\\": "packages/i18n/src/",
+            "Aurelia\\Kernel\\": "packages/kernel/src/",
+            "Aurelia\\RouteRecognizer\\": "packages/route-recognizer/src/",
+            "Aurelia\\Router\\": "packages/router/src/",
+            "Aurelia\\RuntimeHtml\\": "packages/runtime-html/src/",
+            "Aurelia\\Runtime\\": "packages/runtime/src/",
+            "Aurelia\\State\\": "packages/state/src/",
+            "Aurelia\\TemplateCompiler\\": "packages/template-compiler/src/",
+            "Aurelia\\Testing\\": "packages/testing/src/",
+            "Aurelia\\ValidationHtml\\": "packages/validation-html/src/",
+            "Aurelia\\ValidationI18n\\": "packages/validation-i18n/src/",
+            "Aurelia\\Validation\\": "packages/validation/src/"
+        },
+        "files": [
+            "packages/kernel/src/functions.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aurelia\\Cli\\Tests\\": "packages/cli/tests/",
+            "Aurelia\\Dialog\\Tests\\": "packages/dialog/tests/",
+            "Aurelia\\ExpressionParser\\Tests\\": "packages/expression-parser/tests/",
+            "Aurelia\\FetchClient\\Tests\\": "packages/fetch-client/tests/",
+            "Aurelia\\I18n\\Tests\\": "packages/i18n/tests/",
+            "Aurelia\\Kernel\\Tests\\": "packages/kernel/tests/",
+            "Aurelia\\RouteRecognizer\\Tests\\": "packages/route-recognizer/tests/",
+            "Aurelia\\Router\\Tests\\": "packages/router/tests/",
+            "Aurelia\\RuntimeHtml\\Tests\\": "packages/runtime-html/tests/",
+            "Aurelia\\Runtime\\Tests\\": "packages/runtime/tests/",
+            "Aurelia\\State\\Tests\\": "packages/state/tests/",
+            "Aurelia\\TemplateCompiler\\Tests\\": "packages/template-compiler/tests/",
+            "Aurelia\\Testing\\Tests\\": "packages/testing/tests/",
+            "Aurelia\\Tests\\": "packages/aurelia/tests/",
+            "Aurelia\\ValidationHtml\\Tests\\": "packages/validation-html/tests/",
+            "Aurelia\\ValidationI18n\\Tests\\": "packages/validation-i18n/tests/",
+            "Aurelia\\Validation\\Tests\\": "packages/validation/tests/",
+            "Examples\\App\\": "examples/app/src/",
+            "Examples\\App\\Tests\\": "examples/app/tests/"
+        }
+    },
+    "bin": [
+        "packages/cli/bin/aurelia"
+    ],
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

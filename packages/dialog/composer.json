@@ -1,0 +1,23 @@
+{
+    "name": "aurelia/dialog",
+    "description": "Server-rendered dialogs for Aurelia PHP - open() during a request renders a native <dialog open> at the end of <body>.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "ext-dom": "*",
+        "aurelia/kernel": "*",
+        "aurelia/runtime-html": "*",
+        "aurelia/template-compiler": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Aurelia\\Dialog\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aurelia\\Dialog\\Tests\\": "tests/"
+        }
+    }
+}

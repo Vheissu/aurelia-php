@@ -1,0 +1,16 @@
+{
+    "name": "aurelia/runtime-html",
+    "description": "Server-side rendering runtime for Aurelia PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "ext-dom": "*",
+        "aurelia/kernel": "*",
+        "aurelia/expression-parser": "*",
+        "aurelia/runtime": "*",
+        "aurelia/template-compiler": "*"
+    },
+    "autoload": { "psr-4": { "Aurelia\\RuntimeHtml\\": "src/" } },
+    "autoload-dev": { "psr-4": { "Aurelia\\RuntimeHtml\\Tests\\": "tests/" } }
+}

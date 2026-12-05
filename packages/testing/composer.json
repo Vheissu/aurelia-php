@@ -1,0 +1,15 @@
+{
+    "name": "aurelia/testing",
+    "description": "Fixture helpers for testing Aurelia PHP applications",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "aurelia/kernel": "*",
+        "aurelia/runtime": "*",
+        "aurelia/template-compiler": "*",
+        "aurelia/runtime-html": "*"
+    },
+    "autoload": { "psr-4": { "Aurelia\\Testing\\": "src/" } },
+    "autoload-dev": { "psr-4": { "Aurelia\\Testing\\Tests\\": "tests/" } }
+}

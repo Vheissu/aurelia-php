@@ -1,0 +1,17 @@
+{
+    "name": "aurelia/i18n",
+    "description": "i18next-compatible internationalization for Aurelia PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "ext-intl": "*",
+        "aurelia/kernel": "*",
+        "aurelia/expression-parser": "*",
+        "aurelia/runtime": "*",
+        "aurelia/template-compiler": "*",
+        "aurelia/runtime-html": "*"
+    },
+    "autoload": { "psr-4": { "Aurelia\\I18n\\": "src/" } },
+    "autoload-dev": { "psr-4": { "Aurelia\\I18n\\Tests\\": "tests/" } }
+}

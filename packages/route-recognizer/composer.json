@@ -1,0 +1,12 @@
+{
+    "name": "aurelia/route-recognizer",
+    "description": "Route recognizer for Aurelia PHP",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "aurelia/kernel": "*"
+    },
+    "autoload": { "psr-4": { "Aurelia\\RouteRecognizer\\": "src/" } },
+    "autoload-dev": { "psr-4": { "Aurelia\\RouteRecognizer\\Tests\\": "tests/" } }
+}

@@ -1,0 +1,24 @@
+{
+    "name": "aurelia/validation-i18n",
+    "description": "i18n-backed validation messages for Aurelia PHP - translated rule messages and display names.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "aurelia/kernel": "*",
+        "aurelia/validation": "*",
+        "aurelia/validation-html": "*",
+        "aurelia/i18n": "*",
+        "aurelia/expression-parser": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Aurelia\\ValidationI18n\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aurelia\\ValidationI18n\\Tests\\": "tests/"
+        }
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "home": { "title": "Welcome", "intro": "A server-side Aurelia application rendered by PHP.", "cta": "Browse the users" },
+  "users": { "title": "Users", "add": "Add to cart", "registered": "registered users" },
+  "user": { "id_label": "User id:", "back": "Back to users", "delete": "Delete", "registered": "Member since" },
+  "contact": { "title": "Contact", "name": "Name", "email": "Email", "message": "Message", "send": "Send", "sent": "Thanks — your message was sent." },
+  "dialog": { "question": "Delete this user?", "confirm": "Delete", "cancel": "Cancel" },
+  "validation": {
+    "required": "${$displayName} is required.",
+    "minLength": "${$displayName} must be at least ${$rule.length} characters.",
+    "name": "Name",
+    "message": "Message"
+  },
+  "cart": "Cart: ",
+  "footer": "Rendered by Aurelia PHP at",
+  "notfound": { "text": "is not a page here.", "home": "Go home" }
+}

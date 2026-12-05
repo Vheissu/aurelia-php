@@ -1,0 +1,57 @@
+/* Aurelia PHP example — small, hand-written stylesheet */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: #1a1a1a;
+  background: #fff;
+  line-height: 1.5;
+}
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: .75rem 1rem;
+  border-bottom: 1px solid #ddd;
+}
+header strong { margin-right: auto; }
+nav { display: flex; gap: .75rem; }
+nav a { color: #144fc4; }
+nav a.active { font-weight: 600; text-decoration: none; color: #1a1a1a; }
+.lang { margin-left: .5rem; color: #777; }
+.cart { margin-left: auto; font-variant-numeric: tabular-nums; }
+main { padding: 1rem; max-width: 40rem; }
+footer { padding: .75rem 1rem; color: #777; font-size: .85rem; border-top: 1px solid #ddd; }
+.page h1 { margin-top: 0; }
+ul { padding-left: 1.25rem; }
+li { margin: .25rem 0; }
+.add { margin-left: .5rem; font-size: .85rem; }
+.field { margin-bottom: .75rem; }
+label { display: block; font-size: .9rem; margin-bottom: .15rem; }
+input, textarea {
+  width: 100%;
+  max-width: 24rem;
+  padding: .4rem .5rem;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+  font: inherit;
+}
+textarea { min-height: 6rem; }
+.err { display: block; color: #b00020; font-size: .85rem; }
+.notice {
+  padding: .5rem .75rem;
+  border: 1px solid #2e7d32;
+  color: #2e7d32;
+  margin-bottom: 1rem;
+}
+button {
+  padding: .45rem 1rem;
+  border: 1px solid #144fc4;
+  background: #144fc4;
+  color: #fff;
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover { background: #0f3da0; }
+code { background: #f3f3f3; padding: 0 .3rem; }

@@ -1,0 +1,25 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// installed as a composer bin (vendor/aurelia/cli/bin/aurelia → vendor/bin/aurelia),
+// run from the monorepo, or run directly against a checkout
+$candidates = [
+    __DIR__ . '/../../../autoload.php',            // vendor/aurelia/cli/bin → vendor/autoload.php
+    __DIR__ . '/../../vendor/autoload.php',        // monorepo: packages/cli/bin → repo vendor
+    getcwd() . '/vendor/autoload.php',             // project-local vendor
+];
+// any ancestor's vendor/autoload.php (running the repo bin inside a
+// sub-directory app such as examples/app)
+for ($dir = dirname(getcwd()); $dir !== '/' && $dir !== dirname($dir); $dir = dirname($dir)) {
+    $candidates[] = $dir . '/vendor/autoload.php';
+}
+foreach ($candidates as $autoload) {
+    if (is_file($autoload)) {
+        require $autoload;
+        break;
+    }
+}
+
+exit((new \Aurelia\Cli\Application())->run($argv));

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache"
+         failOnDeprecation="true"
+         failOnWarning="true"
+         failOnNotice="true"
+         failOnRisky="true"
+         displayDetailsOnTestsThatTriggerDeprecations="true"
+         displayDetailsOnTestsThatTriggerWarnings="true"
+         displayDetailsOnTestsThatTriggerNotices="true"
+         displayDetailsOnTestsThatTriggerErrors="true">
+    <testsuites>
+        <testsuite name="kernel">
+            <directory>packages/kernel/tests</directory>
+        </testsuite>
+        <testsuite name="expression-parser">
+            <directory>packages/expression-parser/tests</directory>
+        </testsuite>
+        <testsuite name="runtime">
+            <directory>packages/runtime/tests</directory>
+        </testsuite>
+        <testsuite name="template-compiler">
+            <directory>packages/template-compiler/tests</directory>
+        </testsuite>
+        <testsuite name="runtime-html">
+            <directory>packages/runtime-html/tests</directory>
+        </testsuite>
+        <testsuite name="route-recognizer">
+            <directory>packages/route-recognizer/tests</directory>
+        </testsuite>
+        <testsuite name="router">
+            <directory>packages/router/tests</directory>
+        </testsuite>
+        <testsuite name="validation">
+            <directory>packages/validation/tests</directory>
+        </testsuite>
+        <testsuite name="validation-html">
+            <directory>packages/validation-html/tests</directory>
+        </testsuite>
+        <testsuite name="i18n">
+            <directory>packages/i18n/tests</directory>
+        </testsuite>
+        <testsuite name="state">
+            <directory>packages/state/tests</directory>
+        </testsuite>
+        <testsuite name="testing">
+            <directory>packages/testing/tests</directory>
+        </testsuite>
+        <testsuite name="example">
+            <directory>examples/app/tests</directory>
+        </testsuite>
+        <testsuite name="aurelia">
+            <directory>packages/aurelia/tests</directory>
+        </testsuite>
+        <testsuite name="cli">
+            <directory>packages/cli/tests</directory>
+        </testsuite>
+        <testsuite name="dialog">
+            <directory>packages/dialog/tests</directory>
+        </testsuite>
+        <testsuite name="fetch-client">
+            <directory>packages/fetch-client/tests</directory>
+        </testsuite>
+        <testsuite name="validation-i18n">
+            <directory>packages/validation-i18n/tests</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

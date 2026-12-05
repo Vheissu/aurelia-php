@@ -1,0 +1,8 @@
+<page-layout>
+  <h1>${name}</h1>
+  <p><span t="user.id_label"></span> ${id | number}</p>
+  <p>${bio}</p>
+  <p class="muted"><span t="user.registered"></span> ${registered | date:'Y-m-d'}</p>
+  <p if.bind="back"><a load="/users">&larr; <span t="user.back"></span></a></p>
+  <p><a load="/users" t="user.back"></a> &middot; <a href="/users/${id}?confirm=delete" t="user.delete"></a></p>
+</page-layout>
