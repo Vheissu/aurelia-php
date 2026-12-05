@@ -18,15 +18,6 @@ final class ContactPage
 
     public bool $sent = false;
 
-    /** @var list<\Aurelia\ValidationHtml\ValidationResultTarget> */
-    public array $nameErrors = [];
-
-    /** @var list<\Aurelia\ValidationHtml\ValidationResultTarget> */
-    public array $emailErrors = [];
-
-    /** @var list<\Aurelia\ValidationHtml\ValidationResultTarget> */
-    public array $messageErrors = [];
-
     public function __construct(
         private readonly ?Request $request = null,
         private readonly ?Router $router = null,

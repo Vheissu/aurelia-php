@@ -6,7 +6,7 @@ namespace App\Components;
 
 use Aurelia\RuntimeHtml\Bindable;
 
-final class Greeting
+final class SiteGreeting
 {
     #[Bindable]
     public string $who = 'World';

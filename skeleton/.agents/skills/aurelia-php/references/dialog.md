@@ -42,7 +42,7 @@ It returns a `DialogOpenResult` immediately — dialogs are queued synchronously
 ## Dialog component
 
 ```php
-#[CustomElement(template: '<form method="dialog"><p>Delete user ${model.id}?</p><button>Delete</button></form>')]
+#[CustomElement(template: '<form method="dialog"><p>Delete user {{ model.id }}?</p><button>Delete</button></form>', viewEngine: 'twig')]
 final class ConfirmDelete
 {
     public mixed $model = null;

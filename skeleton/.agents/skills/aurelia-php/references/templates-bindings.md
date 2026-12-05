@@ -1,5 +1,7 @@
 # Templates and bindings
 
+This is the `.html` view language (Aurelia template syntax). Twig is the default view language — see twig.md. A component picks its syntax by file extension: `foo.twig`/`foo.html.twig` → Twig, `foo.html` → this syntax.
+
 ## Text
 
 ```html

@@ -16,6 +16,8 @@ $f->query('p');  // ?Dom\Element (queryAll() for a list)
 $f->assertHtml('<p>Hello, TEAM!</p>'); // whitespace-insensitive
 ```
 
+For Twig views, `Fixture::twig('<greeting :who="name"></greeting>', ['name' => 'Team'])` — same arguments; it throws without `aurelia/twig`.
+
 ## Request-level — the whole app
 
 ```php

@@ -7,7 +7,8 @@
         "php": ">=8.5",
         "ext-dom": "*",
         "ext-mbstring": "*",
-        "psr/container": "^2.0"
+        "psr/container": "^2.0",
+        "twig/twig": "^3.31"
     },
     "require-dev": {
         "phpunit/phpunit": "12.5.45",
@@ -29,6 +30,7 @@
             "Aurelia\\State\\": "packages/state/src/",
             "Aurelia\\TemplateCompiler\\": "packages/template-compiler/src/",
             "Aurelia\\Testing\\": "packages/testing/src/",
+            "Aurelia\\Twig\\": "packages/twig/src/",
             "Aurelia\\ValidationHtml\\": "packages/validation-html/src/",
             "Aurelia\\ValidationI18n\\": "packages/validation-i18n/src/",
             "Aurelia\\Validation\\": "packages/validation/src/"
@@ -52,6 +54,7 @@
             "Aurelia\\State\\Tests\\": "packages/state/tests/",
             "Aurelia\\TemplateCompiler\\Tests\\": "packages/template-compiler/tests/",
             "Aurelia\\Testing\\Tests\\": "packages/testing/tests/",
+            "Aurelia\\Twig\\Tests\\": "packages/twig/tests/",
             "Aurelia\\Tests\\": "packages/aurelia/tests/",
             "Aurelia\\ValidationHtml\\Tests\\": "packages/validation-html/tests/",
             "Aurelia\\ValidationI18n\\Tests\\": "packages/validation-i18n/tests/",

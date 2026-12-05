@@ -5,8 +5,10 @@
 A plain class is a component when its template sits next to it. No attribute needed.
 
 ```
-src/Components/UserCard.php    src/Components/user-card.html
+src/Components/UserCard.php    src/Components/user-card.html.twig
 ```
+
+`user-card.twig`, `UserCard.html.twig` and `UserCard.twig` match too. A `.html` file instead makes it an Aurelia-syntax view (templates-bindings.md); don't give one class both `.html` and `.twig` templates.
 
 `UserCard` renders as `<user-card>`; `MyApp` as `<my-app>`. The kebab-case name comes from the class name.
 
@@ -34,9 +36,11 @@ final class UserCard
 }
 ```
 
-```html
-<user-card name.bind="user.name"></user-card>
+```twig
+<user-card :name="user.name"></user-card>   <!-- :attr = bound expression -->
 ```
+
+In `.html` views: `<user-card name.bind="user.name"></user-card>`.
 
 ## Attributes when conventions are not enough
 
@@ -47,7 +51,7 @@ use Aurelia\RuntimeHtml\CustomElement;
 final class Card {}
 ```
 
-`#[CustomElement]` options: `name`, `template`, `templateFile`, `containerless`, `bindables`, `aliases`, `capture`, `shadowOptions`, `processContent`, `dependencies`.
+`#[CustomElement]` options: `name`, `template`, `templateFile`, `containerless`, `bindables`, `aliases`, `capture`, `shadowOptions`, `processContent`, `dependencies`, `viewEngine` (`'twig'` marks an inline template as Twig).
 
 ## Lifecycle
 

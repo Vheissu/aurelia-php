@@ -519,6 +519,26 @@ final class Container implements ContainerInterface, DisposableInterface
     }
 
     /**
+     * All `au:resource:*` keys visible from this container (own +
+     * ancestors), optionally narrowed by key prefix
+     * (`Resources::CONVERTER_PREFIX` lists every value-converter name).
+     *
+     * @return list<string>
+     */
+    public function resourceKeys(?string $prefix = null): array
+    {
+        $keys = [];
+        for ($container = $this; $container !== null; $container = $container->parent) {
+            foreach ($container->res as $key => $_resolver) {
+                if ($prefix === null || str_starts_with($key, $prefix)) {
+                    $keys[$key] = true;
+                }
+            }
+        }
+        return array_keys($keys);
+    }
+
+    /**
      * Find the class registered under a resource key.
      * Either find('kind', 'name') or find('au:resource:kind:name').
      */

@@ -15,6 +15,7 @@ templates, routes, forms or tests, read `.agents/skills/aurelia-php/SKILL.md`.
 ## Conventions
 
 - PHP 8.5, `declare(strict_types=1);`, one class per file, PSR-4 `App\` → `src/`.
-- A component is a class plus a kebab-case template next to it (`UserCard.php` + `user-card.html`).
+- A component is a class plus a kebab-case Twig template next to it (`UserCard.php` + `user-card.html.twig`).
+  A `.html` template instead uses Aurelia's own binding syntax; don't give one class both.
 - Use attributes only when a convention can't express the intent (`#[Route]`, `#[Bindable]`, renaming).
 - Every change gets a test. Run `composer test` before you hand off, and curl the pages you changed.

@@ -10,6 +10,17 @@
         "aurelia/template-compiler": "*",
         "aurelia/runtime-html": "*"
     },
-    "autoload": { "psr-4": { "Aurelia\\Testing\\": "src/" } },
-    "autoload-dev": { "psr-4": { "Aurelia\\Testing\\Tests\\": "tests/" } }
+    "autoload": {
+        "psr-4": {
+            "Aurelia\\Testing\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aurelia\\Testing\\Tests\\": "tests/"
+        }
+    },
+    "suggest": {
+        "aurelia/twig": "Fixture::twig() — render Twig templates in tests"
+    }
 }

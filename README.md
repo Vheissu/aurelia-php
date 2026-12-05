@@ -4,8 +4,12 @@ Aurelia reimagined in idiomatic PHP — the framework's conventions and
 capabilities (components, bindings, template controllers, routing,
 validation, i18n, state, dialogs, an HTTP client) written the way a
 PHP developer expects, rendered to HTML on the server. There is no
-client runtime, and it is not JS-compatible: templates evaluate under
-PHP rules, not JavaScript semantics.
+client runtime, and it is not JS-compatible.
+
+Twig is the default view language (via `aurelia/twig`). Aurelia's own
+`.html` template syntax (`${expr}`, `attr.bind`, `if.bind`) remains
+fully supported — a component picks its engine by template file
+extension.
 
 Concepts come from the Aurelia 2 TypeScript framework
 ([aurelia/aurelia](https://github.com/aurelia/aurelia)); the API is PHP.
@@ -47,7 +51,7 @@ use Aurelia\Aurelia;
 use Aurelia\RuntimeHtml\CustomElement;
 use Aurelia\RuntimeHtml\Request;
 
-#[CustomElement(name: 'my-app', template: '<h1>Hello ${name}</h1>')]
+#[CustomElement(name: 'my-app', template: '<h1>Hello {{ name }}</h1>', viewEngine: 'twig')]
 final class App
 {
     public string $name = 'world';
@@ -61,9 +65,12 @@ $response->send();
 ## Components and templates
 
 The convention is a plain class next to a template of the same kebab
-name — no attribute needed. `UserCard.php` + `user-card.html` renders as
-`<user-card>`. A standalone `.html` file is an HTML-only element.
-Suffixes mark other resources: `*ValueConverter`, `*BindingBehavior`,
+name — no attribute needed. `UserCard.php` + `user-card.html.twig`
+renders as `<user-card>` (`user-card.twig`, `UserCard.html.twig` and
+`UserCard.twig` match too). A `user-card.html` file instead makes it an
+Aurelia-syntax view. A standalone template file — `hello-el.html.twig`
+or `hello-el.html` — is a template-only element. Suffixes mark other
+resources: `*ValueConverter`, `*BindingBehavior`,
 `*CustomAttribute`, `*TemplateController`, `*CustomElement`. Only
 properties marked `#[Bindable]` bind on attribute-less classes.
 
@@ -75,17 +82,20 @@ properties marked `#[Bindable]` bind on attribute-less classes.
 final class UserCard {}
 ```
 
-`template:` accepts inline HTML or `templateFile:` resolves a `.html`
-file next to the class file. `#[Bindable]` on a property also declares
-bindables. `<template as-custom-element>` declares local elements and
-`<import from="x.html">` imports HTML-only elements relative to the
-template file (or by absolute path / class-string).
+`template:` accepts an inline template (`viewEngine: 'twig'` marks it
+as Twig; the default is the Aurelia syntax) and `templateFile:` resolves
+a template file next to the class file. `#[Bindable]` on a property also
+declares bindables. `<template as-custom-element>` declares local
+elements and `<import from="x.html">` imports HTML-only elements
+relative to the template file (or by absolute path / class-string) —
+both are `.html`-view features.
 
 ## Discovery
 
 `$au->discover($dir, $namespace)` scans a PSR-4 directory once and
 registers every resource it finds — convention-named classes plus
-unclaimed `.html` files as HTML-only elements. In production,
+unclaimed template files as template-only elements (hyphenated `.twig`
+stems and `.html`; `_`-prefixed files are partials). In production,
 `aurelia optimize` writes `aurelia-manifest.php` and
 `$au->useManifest($path)` registers from it without scanning:
 
@@ -100,7 +110,47 @@ Later registrations override earlier ones for the same resource name,
 and child-container resources shadow parent ones — an app `upper`
 converter replaces the built-in.
 
-## Bindings
+## Twig views
+
+Twig templates are ordinary `.twig` files — `{% if %}`, `{% for %}`,
+`{{ expr }}`, `{% extends %}`/`{% include %}` all work. Aurelia adds
+component tags, slots and helpers.
+
+Component tags are hyphenated lowercase names; `:attr` binds an
+expression, `attr` is a static string (with `{{ }}` interpolation), a
+bare attribute is `true`:
+
+```twig
+<user-card :user="u" title="Hi {{ who }}" disabled />
+<au-viewport />
+<au-compose :component="comp" :model="m" />
+```
+
+`{% block name %}`…`{% endblock %}` inside a component tag is a named
+slot; other content is the default slot. Inside the component's own
+template: `{{ slot() }}`, `{{ slot('header') }}`, `has_slot('header')`.
+
+Every value converter visible from the component is a filter —
+`{{ name|upper }}`, `{{ items|count }}`, `{{ bio|truncate(40) }}`, user
+converters included. Twig core filters win name clashes (`upper`,
+`date`, `sort`, `map`, `default`, …). Functions: `slot`/`has_slot`,
+`path`/`is_active`/`viewport` (router), `errors` (validation), `state`
+(stores). The `t`/`nf`/`df`/`rt` i18n converters come through as
+filters: `{{ 'home.title'|t }}`.
+
+Twig views render once, between `attaching` and `attached`: view-model
+mutations in `attached` are not visible, and output written before
+`<au-viewport>` can't see what a routed page's `loading()` changes later
+— run such side effects in an `AppTask` (`creating`/`hydrating`).
+
+## Aurelia template syntax (`.html`)
+
+The sections below describe the `.html` view language — fully supported
+alongside Twig and required for `<template as-custom-element>`,
+`<import>`, binding commands (`value.bind="x & validate"`) and template
+controller attributes.
+
+### Bindings
 
 `${expr}` interpolations; `prop.bind`, `.one-time`, `.to-view`,
 `.from-view`, `.two-way`; `attr.attr`, `.class`, `.style`, `ref`,
@@ -125,7 +175,7 @@ Built-in converters replace the shim methods: `upper`, `lower`,
 `reverse`, `sort`, `filter`, `map`, `default`, `truncate`, `abs`,
 `round`, `floor`, `ceil`, `min`, `max`, `sum`, `sanitize`.
 
-## Template controllers
+### Template controllers
 
 `if`/`else-if`/`else`, `repeat.for` (lists, assoc arrays, iterators,
 ints 0..n-1, `foreach`-style `[k, v]` destructuring, contextual props
@@ -163,7 +213,8 @@ in long-running workers.
 ```
 
 `handle()` resolves the request path (minus base path) into a route tree;
-`<au-viewport>` renders the matched component (nested via child routes,
+`<au-viewport>` renders the matched component in either view language
+(nested via child routes,
 siblings via `a+b`, `default` for empty paths). Route- and viewport-level
 `fallback` renders with 404; `redirectTo` rewrites; `canLoad`/`loading`
 hooks run parent-before-child (`false` → 403, string → 302);
@@ -175,6 +226,9 @@ option. Bare paths are relative to the current route context —
 through ancestor contexts and generate URLs relative to where they
 resolve; params matching path segments fill the path, the rest become
 query string. Injectables: `Router`, `CurrentRoute`, `RouteContext`.
+In Twig views, `path(route, params)` builds URLs (route id, path, or
+component class) and `is_active(route, params)` reports active state —
+`{{ path('user', {id: u.id}) }}`.
 
 ## Validation
 
@@ -191,7 +245,9 @@ $rules->on($form)
 `ValidationController` (resolve it with `newInstanceForScope` injection),
 `validation-errors` lists a subtree's errors, `validation-container`
 wraps a region, `ValidationResultPresenterService` renders
-per-field message containers.
+per-field message containers. In Twig views there are no `& validate`
+bindings — validate in `loading()` (`addObject($form)` + `validate()`)
+and loop `errors(object, property)` for message strings.
 
 `aurelia/validation-i18n` routes messages and display names through
 `aurelia/i18n` — register `ValidationI18nConfiguration::customize()`
@@ -254,7 +310,9 @@ in a fake `Transport` for tests.
 ## i18n
 
 `aurelia/i18n`: `I18N` (`tr`, `setLocale`, `nf`, `df`, `rt`,
-`negotiate`), `t` attribute (`t="key"`, `t="[html]key"`,
+`negotiate`), in Twig views `| t` / `| nf` / `| df` / `| rt` filters
+(`{{ 'home.title'|t({name: n}) }}`), in `.html` views the `t` attribute
+(`t="key"`, `t="[html]key"`,
 `t="[title,placeholder]key"`, `t.bind`, `t-params.bind`, `[prepend]`/
 `[append]`, `;`-separated multi-key), `| t` / `| nf` / `| df` / `| rt`
 converters and `& t` / `& nf` / `& df` behaviors, `MessageFormatter`
@@ -278,16 +336,18 @@ final class X {
 ```
 
 The `Store` is request-scoped — each request gets a fresh copy of the
-initial state, so dispatches never leak between requests. `.state`
-command, `& state` behavior (optional store name), `.dispatch`
-(compiles but is stripped — no DOM events server-side), named stores via
-`initStore($name, ...)`.
+initial state, so dispatches never leak between requests. In Twig views
+`state()` / `state('name')` reads the store's state at render time. In
+`.html` views: `.state` command, `& state` behavior (optional store
+name), `.dispatch` (compiles but is stripped — no DOM events
+server-side). Named stores via `initStore($name, ...)`.
 
 ## Testing
 
 `Aurelia\Testing\Fixture::create($template, $component?, $registrations?)`
-renders a fragment and offers `html()`, `text()`, `query()`,
-`assertHtml()` (normalizing comparisons). Request-level tests call
+renders an `.html` fragment and offers `html()`, `text()`, `query()`,
+`assertHtml()` (normalizing comparisons); `Fixture::twig(...)` does the
+same for Twig templates. Request-level tests call
 `$au->handle(new Request('GET', '/path', query: [...], post: [...]))`
 directly against the app's `aurelia.php`.
 
@@ -307,13 +367,19 @@ aurelia serve [--host] [--port]                   # php -S on public/
 aurelia skills:install [--agent=claude|codex|cursor|devin|all]
 ```
 
-`make:*` prints a hint for wiring routes by hand — registration is never
-automatic. `skeleton/` is the starter app the `new` command copies.
+`make:*` writes `*.html.twig` templates by default (`--html` for the
+Aurelia syntax) and prints a hint for wiring routes by hand —
+registration is never automatic. `skeleton/` is the starter app the
+`new` command copies.
 
 ## Differences from Aurelia JS
 
 - **Server-rendered, idiomatic PHP.** Not JS-compatible — the JS runtime
   is the conceptual reference, not a bug-for-bug target.
+- **Twig is the default view language.** `.html.twig`/`.twig` templates
+  render through `twig/twig`; the `.html` Aurelia syntax stays supported.
+  Both engines mix freely except projecting content *into* a Twig
+  component from an `.html` template (a coded error).
 - **One-pass render + deferred flush.** Bindings evaluate once;
   DOM-writing leaf bindings write in a flush phase after `attached`, so
   state changed in `bound`/`attached` still appears in output. Writes
@@ -352,12 +418,13 @@ php -S 127.0.0.1:8080 -t examples/app/public examples/app/public/index.php
 ```
 
 `examples/app` is a convention-style app (aurelia.php + discovery +
-class/template pairs). Routes: `/` home, `/users` list (`?add=`
-dispatches a store action), `/users/:id` detail (`?back=1` flag,
-`?confirm=delete` opens a native `<dialog>`), `/contact` form (POST
-validation + PRG redirect), `?lang=en|de` or Accept-Language switching —
-including localized validation messages via validation-i18n — anything
-else → styled 404 via fallback.
+class/template pairs; Twig views plus one `.html` component to show
+mixing). Routes: `/` home, `/users` list (`?add=` dispatches a store
+action — pre-render, via an `AppTask`), `/users/:id` detail (`?back=1`
+flag, `?confirm=delete` opens a native `<dialog>`), `/contact` form
+(POST validation + PRG redirect), `?lang=en|de` or Accept-Language
+switching — including localized validation messages via
+validation-i18n — anything else → styled 404 via fallback.
 
 ## Running tests
 

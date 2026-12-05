@@ -1,0 +1,24 @@
+<page-layout>
+  <h1>{{ 'contact.title'|t }}</h1>
+  {% if sent %}<div class="notice">{{ 'contact.sent'|t }}</div>{% endif %}
+  {% if not sent %}
+  <form method="post" action="/contact">
+    <div class="field">
+      <label for="name">{{ 'contact.name'|t }}</label>
+      <input id="name" name="name" value="{{ form.name }}">
+      {% for e in errors(form, 'name') %}<span class="err">{{ e }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="email">{{ 'contact.email'|t }}</label>
+      <input id="email" name="email" value="{{ form.email }}">
+      {% for e in errors(form, 'email') %}<span class="err">{{ e }}</span>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="message">{{ 'contact.message'|t }}</label>
+      <textarea id="message" name="message">{{ form.message }}</textarea>
+      {% for e in errors(form, 'message') %}<span class="err">{{ e }}</span>{% endfor %}
+    </div>
+    <button type="submit">{{ 'contact.send'|t }}</button>
+  </form>
+  {% endif %}
+</page-layout>

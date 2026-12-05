@@ -1,0 +1,16 @@
+<header>
+  <strong>Aurelia PHP</strong>
+  <nav>
+    <a href="{{ path('home') }}"{% if is_active('home') %} class="active"{% endif %}>Home</a>
+    <a href="{{ path('users') }}"{% if is_active('users') %} class="active"{% endif %}>Users</a>
+    <a href="{{ path('contact') }}"{% if is_active('contact') %} class="active"{% endif %}>Contact</a>
+    <span class="lang">
+      <a href="?lang=en">en</a> / <a href="?lang=de">de</a>
+    </span>
+  </nav>
+  <cart-badge></cart-badge>
+</header>
+<main>
+  <au-viewport />
+</main>
+<footer><span>{{ 'footer'|t }}</span> {{ generatedAt|date('Y-m-d H:i') }}</footer>

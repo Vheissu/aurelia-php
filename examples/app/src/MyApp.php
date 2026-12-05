@@ -16,10 +16,10 @@ use Examples\App\Pages\UsersPage;
 // would never be invoked.
 
 #[Route(path: '', routes: [
-    ['path' => '', 'component' => HomePage::class, 'title' => 'Home'],
-    ['path' => 'users', 'component' => UsersPage::class, 'title' => 'Users'],
+    ['path' => '', 'component' => HomePage::class, 'id' => 'home', 'title' => 'Home'],
+    ['path' => 'users', 'component' => UsersPage::class, 'id' => 'users', 'title' => 'Users'],
     ['path' => 'users/:id', 'component' => UserDetailPage::class, 'id' => 'user', 'title' => 'User'],
-    ['path' => 'contact', 'component' => ContactPage::class, 'title' => 'Contact'],
+    ['path' => 'contact', 'component' => ContactPage::class, 'id' => 'contact', 'title' => 'Contact'],
 ], fallback: NotFoundPage::class)]
 final class MyApp
 {

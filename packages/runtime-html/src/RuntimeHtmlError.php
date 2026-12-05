@@ -28,6 +28,9 @@ enum RuntimeHtmlError: int
     case InvalidContainerless = 720;
     case UnknownBindableTarget = 721;
     case InvalidManifest = 722;
+    case ViewEngineNotRegistered = 723;
+    case EngineProjectionNotSupported = 724;
+    case AmbiguousViewFiles = 725;
 
     public function message(): string
     {
@@ -53,7 +56,10 @@ enum RuntimeHtmlError: int
             self::NotAComponent => '"{{0}}" is not a custom element.',
             self::InvalidContainerless => 'Invalid containerless usage.',
             self::UnknownBindableTarget => 'Cannot bind to property "{{0}}" on {{1}}: templates may only write declared (public) properties.',
-            self::InvalidManifest => 'Manifest file "{{0}}" did not return a resource map (expected [classes, htmlOnly]).',
+            self::InvalidManifest => 'Manifest file "{{0}}" did not return a resource map (expected [classes, templateOnly, templatePaths]).',
+            self::ViewEngineNotRegistered => '"{{0}}" needs the \'{{1}}\' view engine; register its configuration (e.g. TwigConfiguration).',
+            self::EngineProjectionNotSupported => 'Element "{{0}}" is rendered by the \'{{1}}\' view engine and cannot receive Aurelia projections — remove the content inside its tag or use an engine component tag in a .twig view.',
+            self::AmbiguousViewFiles => '"{{0}}" has both an .html and a .twig view ({{1}} / {{2}}) — keep one.',
         };
     }
 }

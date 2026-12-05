@@ -39,6 +39,15 @@ public function __construct(
 
 ## Template
 
+In Twig views there are no `& validate` bindings or `validation-errors` — validate the object in `loading()` (`addObject($form)` + `validate()`) and read messages with `errors()`:
+
+```twig
+<input name="name" value="{{ form.name }}">
+{% for e in errors(form, 'name') %}<span class="err">{{ e }}</span>{% endfor %}
+```
+
+`errors()` returns every current failure's message; `errors(object)` and `errors(object, 'property')` filter. The `.html` equivalents:
+
 ```html
 <div validation-errors.from-view="nameErrors">
   <input name="name" value.bind="form.name & validate">

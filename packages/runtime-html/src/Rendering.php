@@ -96,11 +96,18 @@ final class Rendering
                 ? ($component === HtmlOnlyElement::class ? new HtmlOnlyElement() : $container->invoke($component))
                 : $component;
         }
-        $view = $this->instantiateView($definition, $session);
-        $view->session = $session;
-        $ctrl->view = $view;
+        $isEngine = $definition->viewEngine !== null;
+        if ($isEngine) {
+            $this->viewEngineFor($container, $definition);
+        } else {
+            $view = $this->instantiateView($definition, $session);
+            $view->session = $session;
+            $ctrl->view = $view;
+        }
         $session->attach($ctrl, $host);
-        $this->attachViewNodes($view, $host, $definition);
+        if (!$isEngine) {
+            $this->attachViewNodes($view, $host, $definition);
+        }
 
         $vm = $ctrl->viewModel;
         $this->callHooks($ctrl, 'hydrating', [$ctrl]);
@@ -120,12 +127,15 @@ final class Rendering
 
         $this->callHooks($ctrl, 'binding', [$ctrl, null]);
         $ctrl->isBound = true;
-        if ($ctrl->scope !== null) {
-            $this->activateViewRows($ctrl, $view, $ctrl->scope, $session);
+        if ($ctrl->scope !== null && $ctrl->view !== null) {
+            $this->activateViewRows($ctrl, $ctrl->view, $ctrl->scope, $session);
         }
         $this->callHooks($ctrl, 'bound', [$ctrl, null]);
         $this->callHooks($ctrl, 'attaching', [$ctrl, null]);
         $ctrl->isActive = true;
+        if ($isEngine) {
+            $this->renderEngineView($ctrl);
+        }
         $this->callHooks($ctrl, 'attached', [$ctrl]);
 
         $this->flushPending($session);
@@ -426,6 +436,21 @@ final class Rendering
         $ctrl->scope = $scope;
         $parent->addChild($ctrl);
 
+        if ($definition->viewEngine !== null) {
+            $this->viewEngineFor($container, $definition);
+            $ctrl->view = null;
+            // same lifecycle a hydrated component gets in activate()
+            $this->callHooks($ctrl, 'binding', [$ctrl, $ctrl->parent]);
+            $ctrl->isBound = true;
+            $this->callHooks($ctrl, 'bound', [$ctrl, $ctrl->parent]);
+            $ctrl->isBoundDone = true;
+            $this->callHooks($ctrl, 'attaching', [$ctrl, $ctrl->parent]);
+            $ctrl->isActive = true;
+            $this->renderEngineView($ctrl);
+            $this->callHooks($ctrl, 'attached', [$ctrl]);
+            return $ctrl;
+        }
+
         $view = $this->instantiateView($definition, $session);
         $view->session = $session;
         $ctrl->view = $view;
@@ -479,16 +504,21 @@ final class Rendering
         $this->callHooks($child, 'hydrating', [$child]);
         $this->callHooks($child, 'hydrated', [$child]);
 
-        if ($definition->template === null) {
-            $doc = $session->document() ?? \Dom\HTMLDocument::createEmpty();
-            $view = new View($doc->createDocumentFragment(), []);
+        if ($definition->viewEngine !== null) {
+            $this->viewEngineFor($nodeContainer, $definition);
+            $child->view = null;
         } else {
-            $view = $this->instantiateView($definition, $session);
+            if ($definition->template === null) {
+                $doc = $session->document() ?? \Dom\HTMLDocument::createEmpty();
+                $view = new View($doc->createDocumentFragment(), []);
+            } else {
+                $view = $this->instantiateView($definition, $session);
+            }
+            $view->session = $session;
+            $child->view = $view;
+            $this->applySurrogates($child, $definition, $host);
+            $this->attachViewNodes($view, $host, $definition);
         }
-        $view->session = $session;
-        $child->view = $view;
-        $this->applySurrogates($child, $definition, $host);
-        $this->attachViewNodes($view, $host, $definition);
 
         $this->callHooks($child, 'created', [$child]);
 
@@ -571,6 +601,12 @@ final class Rendering
 
         $this->callHooks($ctrl, 'attaching', [$ctrl, $ctrl->parent]);
         $ctrl->isActive = true;
+        // engine-rendered elements produce their whole view here —
+        // after attaching (so hook mutations show) and before attached
+        // (so children attach before the parent, Aurelia order)
+        if ($def instanceof ElementComponentDefinition && $def->viewEngine !== null) {
+            $this->renderEngineView($ctrl);
+        }
         $this->callHooks($ctrl, 'attached', [$ctrl]);
     }
 
@@ -704,6 +740,14 @@ final class Rendering
     {
         [$def, $elContainer] = $this->resolveElementDefinition($ctrl, $instruction);
 
+        if ($def->viewEngine !== null && !empty($instruction->projections)) {
+            throw RuntimeHtmlException::create(
+                RuntimeHtmlError::EngineProjectionNotSupported,
+                $def->name,
+                $def->viewEngine,
+            );
+        }
+
         $location = $target instanceof RenderLocation ? $target : null;
         $host = $target instanceof \Dom\Element ? $target : ($location?->start->parentNode);
         if ($instruction->containerless && !$target instanceof RenderLocation) {
@@ -736,7 +780,10 @@ final class Rendering
             $child->capturedAttrs = $instruction->captures;
         }
 
-        if ($def->template === null) {
+        if ($def->viewEngine !== null) {
+            // engine-rendered element: no DOM view — the engine produces
+            // markup during activate(), between `attaching` and `attached`
+        } elseif ($def->template === null) {
             // elements that render only via projections (e.g. au-slot) have
             // no compiled template of their own
             $doc = $session->document();
@@ -1153,5 +1200,326 @@ final class Rendering
         if ($vm !== null && method_exists($vm, $hook)) {
             $vm->{$hook}(...$args);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // View engines + string-mode child rendering
+    // ------------------------------------------------------------------
+
+    /**
+     * Resolve + assert the view engine a definition needs.
+     */
+    private function viewEngineFor(Container $container, ElementComponentDefinition $definition): ViewEngineInterface
+    {
+        $engine = $container->get(ViewEngines::class)->get((string) $definition->viewEngine);
+        if (!$engine instanceof ViewEngineInterface) {
+            throw RuntimeHtmlException::create(
+                RuntimeHtmlError::ViewEngineNotRegistered,
+                $definition->templateFile ?? $definition->name,
+                (string) $definition->viewEngine,
+            );
+        }
+        return $engine;
+    }
+
+    /**
+     * Run the controller's view engine and insert the output into its DOM
+     * host (or render location). Called between `attaching` and
+     * `attached`; the rendered string is captured on the controller for
+     * `renderComponent` callers.
+     */
+    private function renderEngineView(Controller $ctrl): void
+    {
+        $def = $ctrl->definition;
+        if (!$def instanceof ElementComponentDefinition || $def->viewEngine === null) {
+            return;
+        }
+        $engine = $this->viewEngineFor($ctrl->container, $def);
+        $html = $engine->render($ctrl, $ctrl->engineSlots);
+        if ($def->shadowOptions !== null) {
+            // declarative shadow root, same shape as the .html path
+            $html = '<template shadowrootmode="' . (string) $def->shadowOptions['mode'] . '">'
+                . $html . '</template>';
+        }
+        $ctrl->engineOutput = $html;
+        $this->insertEngineOutput($ctrl, $html);
+    }
+
+    /**
+     * Parse engine output into the controller's host element (element
+     * context, so table/select content parses correctly) or insert it at
+     * its render location for containerless elements.
+     */
+    private function insertEngineOutput(Controller $ctrl, string $html): void
+    {
+        if ($ctrl->host instanceof \Dom\Element) {
+            $ctrl->host->innerHTML = $html;
+            return;
+        }
+        $location = $ctrl->location;
+        if ($location === null) {
+            return;
+        }
+        $parent = $location->end->parentNode;
+        $doc = $location->end->ownerDocument;
+        if ($doc === null || $parent === null) {
+            return;
+        }
+        $contextTag = $parent instanceof \Dom\Element ? strtolower($parent->nodeName) : 'div';
+        $fragment = self::parseFragment($doc, $html, $contextTag);
+        $parent->insertBefore($fragment, $location->end);
+    }
+
+    /**
+     * Parse an HTML fragment in the context of $contextTag (defaults to
+     * `div`), returning the detached fragment.
+     */
+    private static function parseFragment(\Dom\Document $doc, string $html, string $contextTag = 'div'): \Dom\DocumentFragment
+    {
+        $tag = preg_match('/^[a-z][a-z0-9]*$/', $contextTag) === 1 ? $contextTag : 'div';
+        $tmp = $doc->createElement($tag);
+        $tmp->innerHTML = $html;
+        $fragment = $doc->createDocumentFragment();
+        while ($tmp->firstChild !== null) {
+            $fragment->appendChild($tmp->firstChild);
+        }
+        return $fragment;
+    }
+
+    /**
+     * Assign literal prop values to a component view model, coercing
+     * through its bindable definitions.
+     *
+     * @param array<string, mixed> $props
+     */
+    private function assignProps(object $vm, ElementComponentDefinition $definition, array $props): void
+    {
+        $byProp = [];
+        foreach ($definition->bindables as $bindable) {
+            $byProp[$bindable->name] = $bindable;
+        }
+        foreach ($props as $prop => $value) {
+            $bindable = $byProp[$prop] ?? null;
+            $vm->{$bindable->name ?? $prop} = $bindable !== null ? $bindable->coerce($value) : $value;
+        }
+    }
+
+    /**
+     * Render a component to a string — the engine-agnostic child-render
+     * API used by view engines (component tags, `viewport()`,
+     * `au-compose`) and usable by any engine.
+     *
+     * Engine definitions (`viewEngine !== null`) render without a DOM;
+     * `.html` definitions render into a detached host with their own
+     * RenderSession (slot HTML projects into `<au-slot>` as static
+     * already-compiled definitions). The result is the host tag (unless
+     * containerless) plus its content.
+     *
+     * @param array<string, mixed> $props property name => value; coerced via BindableDefinition
+     * @param array<string, string|true> $hostAttributes plain attributes rendered on the host tag
+     * @param array<string, string> $slots slot name => rendered HTML
+     * @param Container|null $container routed-node container; default: component container derived from $parent
+     * @param callable|null $beforeBind router canLoad/loading, same as activateRoutedComponent
+     * @param object|null $viewModel au-compose with an instance
+     */
+    public function renderComponent(
+        Controller $parent,
+        ElementComponentDefinition $definition,
+        array $props = [],
+        array $hostAttributes = [],
+        array $slots = [],
+        ?Container $container = null,
+        ?callable $beforeBind = null,
+        ?object $viewModel = null,
+    ): string {
+        if ($definition->viewEngine !== null) {
+            $ctrl = $this->hydrateEngineComponent($parent, $definition, $props, $slots, $container, $viewModel, $beforeBind);
+            $session = $parent->session ?? new RenderSession();
+            $bc = $ctrl->viewModel ?? new \stdClass();
+            $this->activate($ctrl, $parent->scope ?? Scope::create($bc), $session);
+            $html = $ctrl->engineOutput ?? '';
+            if ($definition->containerless) {
+                return $html;
+            }
+            return self::openTag($definition->name, $hostAttributes) . $html . '</' . $definition->name . '>';
+        }
+
+        return $this->renderDomComponent($parent, $definition, $props, $hostAttributes, $slots, $container, $beforeBind, $viewModel);
+    }
+
+    /**
+     * Create (hydrate) an engine-rendered component controller — the DOM
+     * parts of hydrateElement stripped: component container, hydration
+     * context, lifecycle hooks, view model, then literal props and
+     * `created`. `activate()` performs binding → render → attached.
+     *
+     * @param array<string, mixed> $props
+     * @param array<string, string> $slots
+     */
+    private function hydrateEngineComponent(
+        Controller $parent,
+        ElementComponentDefinition $definition,
+        array $props,
+        array $slots,
+        ?Container $container,
+        ?object $viewModel,
+        ?callable $beforeBind,
+    ): Controller {
+        $elContainer = $this->resources->registerDependencies($container ?? $parent->container, $definition);
+        $instruction = new HydrateElementInstruction($definition, [], null, false, []);
+        $child = new Controller(VmKind::CustomElement, $elContainer);
+        [$componentContainer, $hc] = $this->componentContainer($parent, $child, $instruction, null, $definition, null, null, $elContainer);
+        $child->container = $componentContainer;
+        $child->definition = $definition;
+        $child->parent = $parent;
+        $child->session = $parent->session;
+        $child->name = $definition->name;
+        $child->lifecycleHooks = $this->hooks->createFor($componentContainer);
+        $child->hydrationContext = $hc;
+        $child->engineSlots = $slots;
+        $child->viewModel = $viewModel ?? ($definition->type !== null && class_exists($definition->type)
+            ? ($definition->type === HtmlOnlyElement::class ? new HtmlOnlyElement() : $componentContainer->invoke($definition->type))
+            : new HtmlOnlyElement());
+
+        $parent->addChild($child);
+
+        if ($child->viewModel !== null) {
+            $this->assignProps($child->viewModel, $definition, $props);
+        }
+        $this->callHooks($child, 'hydrating', [$child]);
+        $this->callHooks($child, 'hydrated', [$child]);
+        $this->callHooks($child, 'created', [$child]);
+        if ($beforeBind !== null) {
+            $beforeBind($child);
+        }
+        return $child;
+    }
+
+    /**
+     * Render an `.html` component into a detached host element with its
+     * own RenderSession, flush it, and serialize. Twig (or any engine)
+     * uses this to embed Aurelia-syntax components; slots project into
+     * `<au-slot>` as static, already-compiled definitions.
+     *
+     * @param array<string, mixed> $props
+     * @param array<string, string|true> $hostAttributes
+     * @param array<string, string> $slots
+     */
+    private function renderDomComponent(
+        Controller $parent,
+        ElementComponentDefinition $definition,
+        array $props,
+        array $hostAttributes,
+        array $slots,
+        ?Container $container,
+        ?callable $beforeBind,
+        ?object $viewModel,
+    ): string {
+        $elContainer = $this->resources->registerDependencies($container ?? $parent->container, $definition);
+        if ($definition->needsCompile) {
+            $definition = $this->compileDefinition($definition, $elContainer);
+        }
+
+        $doc = \Dom\HTMLDocument::createEmpty();
+        $session = new RenderSession();
+        $session->rootNode = $doc;
+
+        $host = $doc->createElement($definition->name !== '' ? $definition->name : 'div');
+        foreach ($hostAttributes as $attr => $value) {
+            if ($value === true) {
+                $host->setAttribute($attr, '');
+            } else {
+                $host->setAttribute($attr, $value);
+            }
+        }
+
+        // slot HTML -> static projection definitions on the synthesized
+        // hydrate instruction — `<au-slot>` inside the component resolves
+        // them exactly like compiled projections (parent-context scope)
+        $projections = null;
+        if ($slots !== []) {
+            $projections = [];
+            foreach ($slots as $slotName => $slotHtml) {
+                $projections[$slotName] = new ElementComponentDefinition(
+                    name: 'projection-' . $slotName,
+                    template: self::parseFragment($doc, $slotHtml),
+                    needsCompile: false,
+                    instructions: [],
+                );
+            }
+        }
+        $instruction = new HydrateElementInstruction(
+            $definition,
+            [],
+            $projections,
+            $definition->containerless,
+            [],
+        );
+
+        $child = new Controller(VmKind::CustomElement, $elContainer);
+        $child->host = $host;
+        [$componentContainer, $hc] = $this->componentContainer($parent, $child, $instruction, null, $definition, null, $host, $elContainer);
+        $child->container = $componentContainer;
+        $child->definition = $definition;
+        $child->parent = $parent;
+        $child->session = $session;
+        $child->name = $definition->name;
+        $child->lifecycleHooks = $this->hooks->createFor($componentContainer);
+        $child->hydrationContext = $hc;
+        $child->viewModel = $viewModel ?? ($definition->type !== null && class_exists($definition->type)
+            ? ($definition->type === HtmlOnlyElement::class ? new HtmlOnlyElement() : $componentContainer->invoke($definition->type))
+            : new HtmlOnlyElement());
+
+        $parent->addChild($child);
+        $session->attach($child, $host);
+
+        $this->callHooks($child, 'hydrating', [$child]);
+        $this->callHooks($child, 'hydrated', [$child]);
+
+        if ($definition->template !== null) {
+            $view = $this->instantiateView($definition, $session);
+            $view->session = $session;
+            $child->view = $view;
+            $this->applySurrogates($child, $definition, $host);
+            $this->attachViewNodes($view, $host, $definition);
+        } else {
+            $view = new View($doc->createDocumentFragment(), []);
+            $view->session = $session;
+            $child->view = $view;
+        }
+
+        if ($child->viewModel !== null) {
+            $this->assignProps($child->viewModel, $definition, $props);
+        }
+        $this->callHooks($child, 'created', [$child]);
+        if ($beforeBind !== null) {
+            $beforeBind($child);
+        }
+
+        $bc = $child->viewModel ?? new \stdClass();
+        $scope = $parent->scope ?? Scope::create($bc);
+        $this->activate($child, $scope, $session);
+        $this->flushPending($session);
+
+        OutputNormalizer::clean($host);
+        return $definition->containerless ? $host->innerHTML : (string) $doc->saveHtml($host);
+    }
+
+    /**
+     * `<name attr="v" bare>` — attribute values are escaped.
+     *
+     * @param array<string, string|true> $attrs
+     */
+    private static function openTag(string $name, array $attrs): string
+    {
+        $tag = '<' . $name;
+        foreach ($attrs as $attr => $value) {
+            if ($value === true) {
+                $tag .= ' ' . $attr;
+            } else {
+                $tag .= ' ' . $attr . '="' . htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+            }
+        }
+        return $tag . '>';
     }
 }

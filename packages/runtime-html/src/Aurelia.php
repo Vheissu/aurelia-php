@@ -22,8 +22,8 @@ final class Aurelia
     /** @var array{0: class-string|object|ElementComponentDefinition, 1: \Dom\HTMLDocument|string|null, 2: \Dom\Element|string|null}|null */
     private ?array $appConfig = null;
 
-    /** @var array{classes: list<string>, htmlOnly: array<string, string>} */
-    private array $manifestData = ['classes' => [], 'htmlOnly' => []];
+    /** @var array{classes: list<string>, templateOnly: array<string, string>, templatePaths: list<string>} */
+    private array $manifestData = ['classes' => [], 'templateOnly' => [], 'templatePaths' => []];
 
     public function __construct(?Container $container = null)
     {
@@ -57,20 +57,21 @@ final class Aurelia
      *
      * Returns the manifest data (for `aurelia optimize`).
      *
-     * @return array{classes: list<string>, htmlOnly: array<string, string>}
+     * @return array{classes: list<string>, templateOnly: array<string, string>, templatePaths: list<string>}
      */
     public function discover(string $dir, string $namespace): array
     {
         $data = Discovery::discover($this->container, $dir, $namespace);
         $this->manifestData['classes'] = [...$this->manifestData['classes'], ...$data['classes']];
-        $this->manifestData['htmlOnly'] = [...$this->manifestData['htmlOnly'], ...$data['htmlOnly']];
+        $this->manifestData['templateOnly'] = [...$this->manifestData['templateOnly'], ...$data['templateOnly']];
+        $this->manifestData['templatePaths'] = [...$this->manifestData['templatePaths'], ...$data['templatePaths']];
         return $data;
     }
 
     /**
      * Everything discover() has accumulated — input for `aurelia optimize`.
      *
-     * @return array{classes: list<string>, htmlOnly: array<string, string>}
+     * @return array{classes: list<string>, templateOnly: array<string, string>, templatePaths: list<string>}
      */
     public function manifestData(): array
     {

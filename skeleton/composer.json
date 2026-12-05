@@ -6,7 +6,8 @@
     "require": {
         "php": ">=8.5",
         "aurelia/aurelia": "*",
-        "aurelia/router": "*"
+        "aurelia/router": "*",
+        "aurelia/twig": "*"
     },
     "require-dev": {
         "aurelia/cli": "*",

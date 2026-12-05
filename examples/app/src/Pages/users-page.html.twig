@@ -1,0 +1,13 @@
+<page-layout>
+  <h1>{{ 'users.title'|t }}</h1>
+  <p class="muted">{{ users|count }} <span>{{ 'users.registered'|t }}</span></p>
+  <ul>
+    {% for u in users %}
+    <li>
+      <a href="{{ path('user', {id: u.id}) }}">{{ u.name|upper }}</a>
+      <small>{{ u.bio|truncate(45) }}</small>
+      <a href="/users?add={{ u.id }}" class="add">{{ 'users.add'|t }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</page-layout>

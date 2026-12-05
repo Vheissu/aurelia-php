@@ -40,7 +40,42 @@ final class Fixture
         object|array|string|null $component = null,
         array $registrations = [],
     ): self {
+        return self::build($template, $component, $registrations, null);
+    }
+
+    /**
+     * Same as `create()`, but the template is Twig: registers
+     * `TwigConfiguration::create()` and marks the root definition
+     * `viewEngine: 'twig'`. Requires aurelia/twig.
+     *
+     * @param object|array<string, mixed>|class-string|null $component
+     * @param list<mixed> $registrations
+     */
+    public static function twig(
+        string $template,
+        object|array|string|null $component = null,
+        array $registrations = [],
+    ): self {
+        if (!class_exists(\Aurelia\Twig\TwigConfiguration::class)) {
+            throw new \LogicException('Fixture::twig() requires aurelia/twig.');
+        }
+        return self::build($template, $component, $registrations, 'twig');
+    }
+
+    /**
+     * @param object|array<string, mixed>|class-string|null $component
+     * @param list<mixed> $registrations
+     */
+    private static function build(
+        string $template,
+        object|array|string|null $component,
+        array $registrations,
+        ?string $viewEngine,
+    ): self {
         $aurelia = new Aurelia();
+        if ($viewEngine === 'twig') {
+            $aurelia->register(\Aurelia\Twig\TwigConfiguration::create());
+        }
         if ($registrations !== []) {
             $aurelia->register(...$registrations);
         }
@@ -62,7 +97,8 @@ final class Fixture
         $definition = new ElementComponentDefinition(
             name: 'fixture-root',
             template: $template,
-            needsCompile: true,
+            needsCompile: $viewEngine === null,
+            viewEngine: $viewEngine,
         );
 
         $doc = \Dom\HTMLDocument::createEmpty();

@@ -20,6 +20,7 @@ final class CustomElement
      * @param bool|callable(string): bool $capture capture non-bindable attributes for projection
      * @param array{mode: 'open'|'closed'}|null $shadowOptions
      * @param callable|class-string|string|null $processContent
+     * @param string|null $viewEngine 'twig' for a Twig `template:`; inferred from `templateFile` extension otherwise
      */
     /**
      * Programmatic definition — the equivalent of aurelia-core's
@@ -40,7 +41,8 @@ final class CustomElement
             shadowOptions: $def['shadowOptions'] ?? null,
             capture: $def['capture'] ?? false,
             processContent: $def['processContent'] ?? null,
-            needsCompile: $def['needsCompile'] ?? true,
+            needsCompile: $def['needsCompile'] ?? (($def['viewEngine'] ?? null) === null),
+            viewEngine: $def['viewEngine'] ?? null,
         );
     }
 
@@ -80,6 +82,7 @@ final class CustomElement
         public readonly ?array $shadowOptions = null,
         public readonly bool $containerless = false,
         public readonly mixed $processContent = null,
+        public readonly ?string $viewEngine = null,
     ) {
     }
 }

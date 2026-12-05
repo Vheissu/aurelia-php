@@ -28,13 +28,13 @@ final class Generator
     /**
      * @return array{files: list<string>, hint: string|null}
      */
-    public function component(string $name, ?string $route): array
+    public function component(string $name, ?string $route, bool $html = false): array
     {
         $class = self::studly($name);
         $dir = $this->srcDir('Components');
         $files = [
             $this->writeClass($dir, $class, 'Components', $this->componentBody($class, $route)),
-            $this->writeFile($dir . '/' . self::kebab($class) . '.html', "<p>{$this->tag($class)} works</p>\n"),
+            $this->writeFile($dir . '/' . self::kebab($class) . $this->viewExt($html), "<p>{$this->tag($class)} works</p>\n"),
         ];
         return ['files' => $files, 'hint' => $this->routeHint($class, 'Components', $route)];
     }
@@ -42,15 +42,21 @@ final class Generator
     /**
      * @return array{files: list<string>, hint: string|null}
      */
-    public function page(string $name, ?string $route): array
+    public function page(string $name, ?string $route, bool $html = false): array
     {
         $class = self::studly($name);
         $dir = $this->srcDir('Pages');
         $files = [
             $this->writeClass($dir, $class, 'Pages', $this->componentBody($class, $route ?? '')),
-            $this->writeFile($dir . '/' . self::kebab($class) . '.html', "<h1>{$class}</h1>\n"),
+            $this->writeFile($dir . '/' . self::kebab($class) . $this->viewExt($html), "<h1>{$class}</h1>\n"),
         ];
         return ['files' => $files, 'hint' => $this->routeHint($class, 'Pages', $route)];
+    }
+
+    /** Twig is the default view language; --html picks the Aurelia syntax. */
+    private function viewExt(bool $html): string
+    {
+        return $html ? '.html' : '.html.twig';
     }
 
     /** @return array{files: list<string>, hint: string|null} */

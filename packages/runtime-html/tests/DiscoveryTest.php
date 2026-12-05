@@ -81,10 +81,10 @@ class DiscoveryTest extends TestCase
     public function standaloneHtmlFilesBecomeHtmlOnlyElements(): void
     {
         [$au, $manifest] = $this->discoveredAurelia();
-        $this->assertArrayHasKey('hello-el', $manifest['htmlOnly']);
+        $this->assertArrayHasKey('hello-el', $manifest['templateOnly']);
         // class-claimed templates are not double-registered
-        $this->assertArrayNotHasKey('user-card', $manifest['htmlOnly']);
-        $this->assertArrayNotHasKey('badge', $manifest['htmlOnly']);
+        $this->assertArrayNotHasKey('user-card', $manifest['templateOnly']);
+        $this->assertArrayNotHasKey('badge', $manifest['templateOnly']);
     }
 
     #[Test]

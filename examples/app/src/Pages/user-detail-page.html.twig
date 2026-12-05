@@ -1,0 +1,10 @@
+<page-layout>
+  <h1>{{ name }}</h1>
+  <p><span>{{ 'user.id_label'|t }}</span> {{ id|number }}</p>
+  <p>{{ bio }}</p>
+  <p class="muted"><span>{{ 'user.registered'|t }}</span> {{ registered|date('Y-m-d') }}</p>
+  {% if back %}
+  <p><a href="{{ path('users') }}">&larr; {{ 'user.back'|t }}</a></p>
+  {% endif %}
+  <p><a href="{{ path('users') }}">{{ 'user.back'|t }}</a> &middot; <a href="/users/{{ id }}?confirm=delete">{{ 'user.delete'|t }}</a></p>
+</page-layout>

@@ -132,12 +132,15 @@ final class Application
     {
         $name = $pos[0] ?? null;
         if ($name === null) {
-            throw new \RuntimeException("Usage: aurelia make:{$kind} <Name> [--route=<path>]");
+            throw new \RuntimeException("Usage: aurelia make:{$kind} <Name> [--route=<path>] [--html]");
         }
         $project = Project::locate(self::cwd());
         $gen = new Generator($project);
         $route = isset($opt['route']) ? (string) $opt['route'] : null;
-        $result = $gen->{$kind}($name, $route);
+        $result = match ($kind) {
+            'component', 'page' => $gen->{$kind}($name, $route, isset($opt['html'])),
+            default => $gen->{$kind}($name, $route),
+        };
         foreach ($result['files'] as $file) {
             echo 'created ' . $this->relative($project->root, $file) . "\n";
         }
@@ -237,7 +240,7 @@ final class Application
         $project = Project::locate(self::cwd());
         $au = $project->boot();
         $data = $au->manifestData();
-        if ($data['classes'] === [] && $data['htmlOnly'] === []) {
+        if ($data['classes'] === [] && $data['templateOnly'] === []) {
             // aurelia.php may rely on useManifest() or not call discover():
             // scan the autoloaded src directory instead
             $src = $project->srcNamespace();
@@ -245,12 +248,12 @@ final class Application
                 $data = $au->discover($src[1], $src[0]);
             }
         }
-        if ($data['classes'] === [] && $data['htmlOnly'] === []) {
+        if ($data['classes'] === [] && $data['templateOnly'] === []) {
             throw new \RuntimeException('Nothing discovered — call $au->discover($dir, $ns) in aurelia.php.');
         }
         file_put_contents($project->manifestPath(), Discovery::buildManifestFile($data));
         echo 'Wrote ' . $this->relative($project->root, $project->manifestPath())
-            . '  (' . count($data['classes']) . ' classes, ' . count($data['htmlOnly']) . ' html-only elements)' . "\n";
+            . '  (' . count($data['classes']) . ' classes, ' . count($data['templateOnly']) . ' template-only elements)' . "\n";
         return 0;
     }
 
@@ -340,8 +343,8 @@ final class Application
         aurelia — Aurelia PHP command line
 
           new <dir> [--local=<path>]   Scaffold a new app from the skeleton
-          make:component <Name> [--route=<path>]      Component class + template in src/Components
-          make:page <Name> [--route=<path>]           Routable page in src/Pages
+          make:component <Name> [--route=<path>] [--html]   Component class + view in src/Components (.html.twig default)
+          make:page <Name> [--route=<path>] [--html]        Routable page in src/Pages (.html.twig default)
           make:attribute <Name>                       Custom attribute in src/Attributes
           make:template-controller <Name>             Template controller in src/Attributes
           make:value-converter <Name>                 Value converter in src/ValueConverters

@@ -10,8 +10,8 @@ use App\Pages\NotFoundPage;
 use Aurelia\Router\Route;
 
 #[Route(path: '', routes: [
-    ['path' => '', 'component' => HomePage::class, 'title' => 'Home'],
-    ['path' => 'about', 'component' => AboutPage::class, 'title' => 'About'],
+    ['path' => '', 'component' => HomePage::class, 'title' => 'Home', 'id' => 'home'],
+    ['path' => 'about', 'component' => AboutPage::class, 'title' => 'About', 'id' => 'about'],
 ], fallback: NotFoundPage::class)]
 final class MyApp
 {

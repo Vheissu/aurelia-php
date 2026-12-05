@@ -76,6 +76,21 @@ final class Controller
     /** @internal */
     public ?RenderSession $session = null;
 
+    /**
+     * Slot HTML provided for an engine-rendered element (slot name =>
+     * rendered markup), handed to the view engine at the render step.
+     * @internal
+     * @var array<string, string>
+     */
+    public array $engineSlots = [];
+
+    /**
+     * The engine output captured during `activate` — `renderComponent`
+     * reads it to build the host tag.
+     * @internal
+     */
+    public ?string $engineOutput = null;
+
     public string $name = '';
 
     public function __construct(VmKind $kind, Container $container)

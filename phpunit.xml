@@ -61,6 +61,9 @@
         <testsuite name="dialog">
             <directory>packages/dialog/tests</directory>
         </testsuite>
+        <testsuite name="twig">
+            <directory>packages/twig/tests</directory>
+        </testsuite>
         <testsuite name="fetch-client">
             <directory>packages/fetch-client/tests</directory>
         </testsuite>

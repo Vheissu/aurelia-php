@@ -1,5 +1,7 @@
 # Template controllers and slots
 
+`.html` view language — Twig is the default (see twig.md). In Twig use `{% if %}`, `{% for %}`, `{% set %}` and `{% block %}` for slots instead of these attributes.
+
 ## if / else
 
 ```html

@@ -29,6 +29,7 @@
         "aurelia/state": "Store, .state, & state, #[FromState]",
         "aurelia/dialog": "Native <dialog> support: DialogService, DialogController, activate/canActivate",
         "aurelia/fetch-client": "HttpClient with interceptors, retry and cache (ext-curl)",
-        "aurelia/validation-i18n": "Translated validation messages via aurelia/i18n"
+        "aurelia/validation-i18n": "Translated validation messages via aurelia/i18n",
+        "aurelia/twig": "Twig view engine (default view language when installed)"
     }
 }

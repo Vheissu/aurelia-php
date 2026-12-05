@@ -15,7 +15,7 @@ where it departs from Aurelia 2.
   (kernel, expression-parser, runtime, template-compiler, runtime-html,
   route-recognizer, router, validation, validation-html,
   validation-i18n, i18n, state, testing, aurelia, dialog,
-  fetch-client, cli, example)
+  fetch-client, twig, cli, example)
 - `composer analyse` — PHPStan level 8 over `packages/*/src`
 - Example app:
   `php -S 127.0.0.1:8080 -t examples/app/public examples/app/public/index.php`
@@ -29,6 +29,13 @@ where it departs from Aurelia 2.
   under `autoload-dev`
 - `packages/dialog`, `packages/fetch-client`, `packages/validation-i18n`
   — the §5 packages; each has its own composer.json + README + suite
+- `packages/twig` — the Twig view engine (default view language);
+  `TwigConfiguration::create()` registers `Twig\Environment` as a root
+  singleton and the `twig` engine. The runtime-html seam is
+  engine-agnostic: `ElementComponentDefinition::$viewEngine`,
+  `ViewEngines` registry, `Rendering::renderComponent()`; engine views
+  render to a string between `attaching` and `attached` — `attached`
+  mutations are not visible.
 - `skeleton/` — the starter app `aurelia new` copies (aurelia/app, type
   project). `skeleton/AGENTS.md` and
   `skeleton/.agents/skills/aurelia-php/SKILL.md` are hand-authored —
@@ -55,13 +62,24 @@ where it departs from Aurelia 2.
   `#[BindingBehavior]`, `#[BindingCommand]`, `#[AttributePattern]`,
   `#[LifecycleHooks]`, `#[Bindable]`, `#[Route]`
 - App code convention (skeleton + example): plain class + same-kebab-name
-  `.html` template, discovered via `$au->discover($dir, $namespace)`;
-  attributes only when needed (`#[Route]`, `#[Bindable]`). Suffixes mark
-  resource kinds (`*ValueConverter`, `*CustomAttribute`,
+  `.html.twig` template (`.html` for Aurelia syntax — never both),
+  discovered via `$au->discover($dir, $namespace)`; attributes only when
+  needed (`#[Route]`, `#[Bindable]`). Suffixes mark resource kinds
+  (`*ValueConverter`, `*CustomAttribute`,
   `*TemplateController`, `*BindingBehavior`, `*CustomElement`);
-  standalone `.html` files become HTML-only elements.
+  standalone hyphenated templates (`.twig`/`.html`) become
+  template-only elements, `_`-prefixed files are partials.
   `aurelia optimize` writes `aurelia-manifest.php`;
   `$au->useManifest($path)` skips scanning.
+- Twig specifics (`packages/twig`): a pre-lexer rewrites lowercase
+  hyphenated tags into `au_element` calls — non-hyphenated tags like
+  `<greeting>` are NOT component tags. `:attr="expr"` binds, `attr`
+  is static, `{% block name %}` is a named slot. Converters become
+  filters but Twig core filters win name clashes. Anything
+  request-bound (i18n `|t`, `state()`, `errors()`, `path()`) must
+  resolve through the render context's `_au` container, never a
+  container captured at Environment build time — the Environment is
+  shared across requests.
 - `Request`/`Response` are readonly value objects
 
 ## Flush-phase rendering

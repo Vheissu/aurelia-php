@@ -429,6 +429,76 @@ final class Router
     }
 
     /**
+     * Resolve what a viewport should render — the claim/fallback/default
+     * logic shared by `<au-viewport>` (DOM) and view engines (string).
+     *
+     * Order: pending route node for the viewport → pending failure →
+     * viewport/route-config fallback → `default` component (route path,
+     * route id, class or element name). Returns null when nothing claims
+     * the viewport.
+     */
+    public function resolveViewport(
+        RouteContext $ctx,
+        string $name,
+        string $usedBy = '',
+        string $default = '',
+        mixed $fallback = '',
+    ): ?ViewportResolution {
+        $node = $ctx->claimNode($name, $usedBy);
+        if ($node === null) {
+            $failed = $ctx->claimFailure($name);
+            if ($failed !== null) {
+                $node = $ctx->node !== null
+                    ? $this->resolveFallback($ctx->node, $failed, $fallback !== '' ? $fallback : null)
+                    : null;
+                if ($node === null) {
+                    return null;
+                }
+            } else {
+                // TS feeds `default` through createAndAppendNodes as a
+                // plain viewport instruction, so route paths, route ids
+                // and component references resolve via the pipeline
+                $node = $ctx->node;
+                if ($node !== null) {
+                    $vi = new ViewportInstruction(0, 0, null, $default, $name, null, []);
+                    $this->createAndAppendNodes($node, $vi);
+                    $node = $ctx->claimNode($name, $usedBy);
+                }
+                if ($node === null) {
+                    // PHP extension: resolve a class-string or registered
+                    // element name directly when the pipeline produced none
+                    $def = (class_exists($default) ? RouteMetadata::definitionFor($default) : null)
+                        ?? $ctx->routeConfigContext->resolveElementName($default);
+                    if ($def === null) {
+                        return null;
+                    }
+                    $container = $ctx->container->createChild();
+                    \Aurelia\Kernel\Registration::instance(RouteContext::class, $ctx)->register($container);
+                    return new ViewportResolution($def, $container, null);
+                }
+            }
+        }
+
+        $def = $node->component;
+        if (!$def instanceof ElementComponentDefinition) {
+            return null;
+        }
+        $router = $this;
+        return new ViewportResolution(
+            $def,
+            $node->context->container,
+            function (\Aurelia\RuntimeHtml\Controller $child) use ($router, $node): void {
+                $vm = $child->viewModel;
+                if ($vm === null) {
+                    return;
+                }
+                $router->runCanLoad($node, $vm, $child->lifecycleHooks);
+                $router->runLoading($node, $vm, $child->lifecycleHooks);
+            },
+        );
+    }
+
+    /**
      * Port of `createConfiguredNode` (sync): builds the node's own
      * routing context and node; handles `redirectTo` rewrites.
      *

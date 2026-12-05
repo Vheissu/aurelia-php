@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
-use App\Components\Greeting;
+use App\Components\SiteGreeting;
 use App\ValueConverters\ShoutValueConverter;
 use Aurelia\Aurelia;
 use Aurelia\RuntimeHtml\Request;
@@ -47,12 +47,12 @@ final class AppTest extends TestCase
     }
 
     #[Test]
-    public function greeting_component_binds_who(): void
+    public function site_greeting_component_binds_who(): void
     {
-        $f = Fixture::create(
-            '<greeting who.bind="name"></greeting>',
+        $f = Fixture::twig(
+            '<site-greeting :who="name"></site-greeting>',
             ['name' => 'Team'],
-            [Greeting::class, ShoutValueConverter::class],
+            [SiteGreeting::class, ShoutValueConverter::class],
         );
         $this->assertStringContainsString('Hello, TEAM!', $f->html());
     }

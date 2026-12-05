@@ -1,0 +1,146 @@
+{
+    "name": "aurelia/twig",
+    "description": "Twig view engine for Aurelia PHP — Twig templates as first-class components.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "aurelia/runtime-html": "*",
+        "aurelia/router": "*",
+        "aurelia/validation": "*",
+        "aurelia/state": "*",
+        "twig/twig": "^3.31"
+    },
+    "require-dev": {
+        "aurelia/testing": "*",
+        "phpunit/phpunit": "^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Aurelia\\Twig\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aurelia\\Twig\\Tests\\": "tests/"
+        }
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../testing",
+            "options": {
+                "versions": {
+                    "aurelia/testing": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../runtime-html",
+            "options": {
+                "versions": {
+                    "aurelia/runtime-html": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../router",
+            "options": {
+                "versions": {
+                    "aurelia/router": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../route-recognizer",
+            "options": {
+                "versions": {
+                    "aurelia/route-recognizer": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../template-compiler",
+            "options": {
+                "versions": {
+                    "aurelia/template-compiler": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../runtime",
+            "options": {
+                "versions": {
+                    "aurelia/runtime": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../expression-parser",
+            "options": {
+                "versions": {
+                    "aurelia/expression-parser": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../kernel",
+            "options": {
+                "versions": {
+                    "aurelia/kernel": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../validation",
+            "options": {
+                "versions": {
+                    "aurelia/validation": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../validation-html",
+            "options": {
+                "versions": {
+                    "aurelia/validation-html": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../state",
+            "options": {
+                "versions": {
+                    "aurelia/state": "0.1.0"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "../i18n",
+            "options": {
+                "versions": {
+                    "aurelia/i18n": "0.1.0"
+                }
+            }
+        }
+    ],
+    "suggest": {
+        "aurelia/router": "path()/is_active()/viewport()/<au-viewport>",
+        "aurelia/i18n": "t/nf/df/rt filters",
+        "aurelia/validation": "errors() helper",
+        "aurelia/validation-html": "errors() helper (validation controller)",
+        "aurelia/state": "state() helper",
+        "aurelia/dialog": "Twig view engine for dialog components"
+    }
+}

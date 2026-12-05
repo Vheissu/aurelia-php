@@ -116,6 +116,12 @@ final class StandardConfiguration
         if (!$container->has(CompiledTemplateCache::class)) {
             Registration::singleton(CompiledTemplateCache::class, InMemoryCompiledTemplateCache::class)->register($container);
         }
+        if (!$container->has(ViewEngines::class)) {
+            Registration::instance(ViewEngines::class, new ViewEngines())->register($container);
+        }
+        if (!$container->has(TemplateRoots::class)) {
+            Registration::instance(TemplateRoots::class, new TemplateRoots())->register($container);
+        }
         if (!$container->has(ValueConverters\HtmlSanitizer::class)) {
             Registration::singleton(ValueConverters\HtmlSanitizer::class, ValueConverters\HtmlSanitizer::class)->register($container);
         }

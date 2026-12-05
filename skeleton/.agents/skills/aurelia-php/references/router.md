@@ -18,6 +18,16 @@ Route entry keys: `path`, `component`, `id`, `title`, `redirectTo`, `caseSensiti
 
 ## Viewport and links
 
+```twig
+<au-viewport />
+<a href="{{ path('users') }}">Users</a>
+<a href="{{ path('user', {id: u.id}) }}">{{ u.name }}</a>
+<a href="{{ path('/users') }}">Absolute</a>
+{% if is_active('users') %}…{% endif %}
+```
+
+`path(route, params = {})` accepts a route id, a path, or a component class-string; extra params become the query string. `is_active(route, params = {})` reports whether the instruction is active in the current context. `load`/`active.bind` below are the `.html` equivalents.
+
 ```html
 <au-viewport></au-viewport>
 <a load="users">Users</a>

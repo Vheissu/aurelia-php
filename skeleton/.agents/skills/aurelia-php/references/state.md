@@ -16,6 +16,13 @@ Named stores: `->initStore('session', $initial, $handler)`; resolve via `StoreRe
 
 ## Reading state in templates
 
+```twig
+<b>{{ state().cartCount }}</b>      {# default store's state #}
+<b>{{ state('session').user }}</b>  {# named store #}
+```
+
+`state()` reads at render time — a `loading()` dispatch that runs later in the same request is not reflected earlier in the markup (dispatch in an `AppTask` for that). In `.html` views `& state` is a live binding instead:
+
 ```html
 <b>${cartCount & state}</b>            <!-- whole state as scope -->
 <b>${items & state:'session'}</b>      <!-- named store -->

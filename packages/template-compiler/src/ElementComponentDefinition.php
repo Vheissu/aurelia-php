@@ -40,6 +40,8 @@ final class ElementComponentDefinition extends ComponentDefinition
         public bool $hasSlots = false,
         public bool $enhance = false,
         public ?string $templateFile = null,
+        /** View engine name ('twig', …) for engine-rendered templates; null = the Aurelia template compiler. */
+        public ?string $viewEngine = null,
     ) {
         parent::__construct($name, $type, $bindables, $aliases, $dependencies);
     }

@@ -28,6 +28,10 @@ final class Aurelia
     public function __construct(?Container $container = null)
     {
         $this->inner = new RuntimeHtml\Aurelia($container);
+        // Twig is the default view language when aurelia/twig is installed
+        if (class_exists(Twig\TwigConfiguration::class)) {
+            $this->inner->register(Twig\TwigConfiguration::create());
+        }
     }
 
     public function register(mixed ...$entries): static
@@ -65,7 +69,7 @@ final class Aurelia
 
     /**
      * Scan a directory and register every resource found, globally.
-     * @return array{classes: list<string>, htmlOnly: array<string, string>}
+     * @return array{classes: list<string>, templateOnly: array<string, string>, templatePaths: list<string>}
      */
     public function discover(string $dir, string $namespace): array
     {

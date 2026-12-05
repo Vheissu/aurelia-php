@@ -160,7 +160,7 @@ final class CliTest extends TestCase
         $this->assertFileExists($dest . '/index.html');
         $this->assertFileExists($dest . '/public/index.php');
         $this->assertFileExists($dest . '/src/MyApp.php');
-        $this->assertFileExists($dest . '/src/my-app.html');
+        $this->assertFileExists($dest . '/src/my-app.html.twig');
         $this->assertFileExists($dest . '/tests/AppTest.php');
         $this->assertStringContainsString('composer install', $out);
     }
@@ -198,7 +198,7 @@ final class CliTest extends TestCase
         $this->assertSame(0, $code);
         $php = $this->dir . '/src/Components/UserCard.php';
         $this->assertFileExists($php);
-        $this->assertFileExists($this->dir . '/src/Components/user-card.html');
+        $this->assertFileExists($this->dir . '/src/Components/user-card.html.twig');
         $src = (string) file_get_contents($php);
         $this->assertStringContainsString('namespace App\Components;', $src);
         $this->assertStringContainsString('final class UserCard', $src);
@@ -230,10 +230,21 @@ final class CliTest extends TestCase
         $this->assertSame(0, $code);
         $php = $this->dir . '/src/Pages/About.php';
         $this->assertFileExists($php);
-        $this->assertFileExists($this->dir . '/src/Pages/about.html');
+        $this->assertFileExists($this->dir . '/src/Pages/about.html.twig');
         $src = (string) file_get_contents($php);
         $this->assertStringContainsString('namespace App\Pages;', $src);
         $this->assertStringContainsString("#[Route(path: 'about')]", $src);
+    }
+
+    #[Test]
+    public function make_component_html_flag_writes_aurelia_template(): void
+    {
+        $this->writeProject();
+        chdir($this->dir);
+        [$code] = $this->cli('make:component', 'Badge', '--html');
+        $this->assertSame(0, $code);
+        $this->assertFileExists($this->dir . '/src/Components/badge.html');
+        $this->assertFileDoesNotExist($this->dir . '/src/Components/badge.html.twig');
     }
 
     #[Test]

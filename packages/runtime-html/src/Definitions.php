@@ -191,7 +191,7 @@ final class Definitions
                 'aliases' => [],
             ];
         }
-        // a plain class is a component when its template sits next to it
+        // a plain class is a component when its view sits next to it
         if (self::adjacentTemplate($rc, kebabCase($short), $short) !== null) {
             return [
                 'type' => ElementComponentDefinition::TYPE,
@@ -203,23 +203,65 @@ final class Definitions
     }
 
     /**
-     * `<name>.html` or `<ShortName>.html` next to the class file.
+     * `<name>.html`/`<name>.twig`/`<name>.html.twig` or the `ShortName`
+     * variants next to the class file.
      *
      * @param \ReflectionClass<object> $rc
      */
     public static function adjacentTemplate(\ReflectionClass $rc, string $name, string $short): ?string
+    {
+        return self::adjacentView($rc, $name, $short)?->file;
+    }
+
+    /**
+     * The view file a class claims by convention, with its engine.
+     * Both an `.html` and a `.twig` view for one class is a coded error.
+     *
+     * @param \ReflectionClass<object> $rc
+     */
+    public static function adjacentView(\ReflectionClass $rc, string $name, string $short): ?AdjacentView
     {
         $file = $rc->getFileName();
         if ($file === false) {
             return null;
         }
         $dir = dirname($file);
-        foreach ([$dir . '/' . $name . '.html', $dir . '/' . $short . '.html'] as $candidate) {
+        /** @var array<string, string> engine (''=Aurelia) => file */
+        $found = [];
+        foreach ([
+            $dir . '/' . $name . '.html' => '',
+            $dir . '/' . $short . '.html' => '',
+            $dir . '/' . $name . '.html.twig' => 'twig',
+            $dir . '/' . $name . '.twig' => 'twig',
+            $dir . '/' . $short . '.html.twig' => 'twig',
+            $dir . '/' . $short . '.twig' => 'twig',
+        ] as $candidate => $engine) {
             if (is_file($candidate)) {
-                return $candidate;
+                $found[$engine] ??= $candidate;
             }
         }
-        return null;
+        if ($found === []) {
+            return null;
+        }
+        if (isset($found['']) && isset($found['twig'])) {
+            throw RuntimeHtmlException::create(
+                RuntimeHtmlError::AmbiguousViewFiles,
+                $rc->getName(),
+                $found[''],
+                $found['twig'],
+            );
+        }
+        $engine = array_key_first($found);
+        return new AdjacentView($found[$engine], $engine === '' ? null : $engine);
+    }
+
+    /**
+     * The view engine for a template-file path, from its extension
+     * (`.twig` covers `.html.twig`).
+     */
+    public static function engineForFile(?string $file): ?string
+    {
+        return $file !== null && str_ends_with($file, '.twig') ? 'twig' : null;
     }
 
     /**
@@ -280,11 +322,15 @@ final class Definitions
 
         $name = $au['name'] ?? $attr->name ?? kebabCase(self::stripSuffix($short, 'CustomElement'));
 
+        $viewEngine = $au['viewEngine'] ?? $attr->viewEngine ?? null;
+
         $template = $au['template'] ?? $attr->template ?? null;
         $templateFile = $au['templateFile'] ?? $attr->templateFile ?? null;
         if ($template === null && $templateFile === null) {
-            // convention: <kebab-name>.html then <ClassName>.html next to the class file
-            $templateFile = self::adjacentTemplate($rc, $name, $short);
+            // convention: <kebab-name>.<ext> then <ClassName>.<ext> next to the class file
+            $view = self::adjacentView($rc, $name, $short);
+            $templateFile = $view?->file;
+            $viewEngine ??= $view?->engine;
         }
         if ($template === null && $templateFile !== null) {
             $resolved = str_starts_with($templateFile, '/')
@@ -301,6 +347,7 @@ final class Definitions
             $real = realpath(dirname((string) $rc->getFileName()) . '/' . $templateFile);
             $templateFile = $real !== false ? $real : $templateFile;
         }
+        $viewEngine ??= self::engineForFile($templateFile);
 
         /** @var list<string> $aliases */
         $aliases = [...(array) ($au['aliases'] ?? []), ...(array) ($attr->aliases ?? [])];
@@ -317,8 +364,9 @@ final class Definitions
             shadowOptions: ($au['shadowOptions'] ?? null) ?? $attr?->shadowOptions,
             capture: ($au['capture'] ?? null) ?? ($attr->capture ?? false),
             processContent: self::resolveProcessContent(($au['processContent'] ?? null) ?? $attr?->processContent, $class),
-            needsCompile: true,
+            needsCompile: $viewEngine === null,
             templateFile: $templateFile,
+            viewEngine: $viewEngine,
         );
     }
 
