@@ -72,6 +72,15 @@ final class ExampleAppTest extends TestCase
     }
 
     #[Test]
+    public function unknown_user_returns_404_with_page(): void
+    {
+        // the route matches, but loading() marks the missing user 404
+        $r = self::handle(new Request('GET', '/users/999'));
+        $this->assertSame(404, $r->status);
+        $this->assertStringContainsString('Unknown user', $r->body);
+    }
+
+    #[Test]
     public function confirm_query_opens_a_native_dialog(): void
     {
         $r = self::handle(new Request('GET', '/users/2', query: ['confirm' => 'delete']));

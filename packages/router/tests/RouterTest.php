@@ -8,6 +8,7 @@ use Aurelia\RuntimeHtml\Aurelia;
 use Aurelia\RuntimeHtml\CustomElement;
 use Aurelia\RuntimeHtml\LifecycleHooks;
 use Aurelia\RuntimeHtml\Request;
+use Aurelia\RuntimeHtml\ResponseContext;
 use Aurelia\Router\CurrentRoute;
 use Aurelia\Router\Route;
 use Aurelia\Router\RouteContext;
@@ -151,6 +152,20 @@ final class RouterTest extends TestCase
         $r = self::au(['basePath' => '/app'])->handle(new Request('GET', '/app/redir-api-arr'));
         $this->assertSame(302, $r->status);
         $this->assertSame('/app/users/7', $r->headers['Location']);
+    }
+
+    #[Test]
+    public function response_context_headers_survive_redirect(): void
+    {
+        // cookies/headers set before Router::redirect() are preserved
+        // on the 302 response alongside Location
+        $r = self::au()->handle(new Request('GET', '/red-cookie'));
+        $this->assertSame(302, $r->status);
+        $this->assertSame('/new/7', $r->headers['Location']);
+        $cookies = (array) ($r->headers['Set-Cookie'] ?? []);
+        $this->assertCount(1, $cookies);
+        $this->assertStringContainsString('sess=abc', $cookies[0]);
+        $this->assertSame('no-store', $r->header('Cache-Control'));
     }
 
     #[Test]
@@ -838,6 +853,24 @@ final class ArrRedirPage
     }
 }
 
+#[CustomElement(name: 'redir-cookie', template: '<s>rc</s>')]
+#[Route(path: 'red-cookie')]
+final class RedirCookiePage
+{
+    public function __construct(
+        private readonly Router $router,
+        private readonly ResponseContext $response,
+    ) {
+    }
+
+    /** @param array<string,string> $p */
+    public function canLoad(array $p): mixed
+    {
+        $this->response->cookie('sess', 'abc')->header('Cache-Control', 'no-store');
+        $this->router->redirect('/new/7');
+    }
+}
+
 #[CustomElement(name: 'api-arr-redir', template: '<s>api2</s>')]
 #[Route(path: 'redir-api-arr')]
 final class ApiArrRedirPage
@@ -931,6 +964,7 @@ final class RtCheckPage
     LinkPage::class,
     ArrRedirPage::class,
     ApiArrRedirPage::class,
+    RedirCookiePage::class,
     SearchPage::class,
     CtxInfo::class,
     RtCheckPage::class,

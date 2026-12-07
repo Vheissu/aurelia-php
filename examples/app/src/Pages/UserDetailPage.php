@@ -7,6 +7,7 @@ namespace Examples\App\Pages;
 use Aurelia\Dialog\DialogService;
 use Aurelia\Router\RouteNode;
 use Aurelia\RuntimeHtml\Request;
+use Aurelia\RuntimeHtml\ResponseContext;
 use Examples\App\Components\ConfirmDelete;
 
 final class UserDetailPage
@@ -27,6 +28,7 @@ final class UserDetailPage
     public function __construct(
         private readonly ?Request $request = null,
         private readonly ?DialogService $dialogs = null,
+        private readonly ?ResponseContext $response = null,
     ) {
     }
 
@@ -34,6 +36,9 @@ final class UserDetailPage
     {
         $this->id = (string) ($params['id'] ?? '');
         $user = self::USERS[(int) $this->id] ?? null;
+        if ($user === null) {
+            $this->response?->status(404);
+        }
         $this->name = $user['name'] ?? 'Unknown user';
         $this->bio = $user['bio'] ?? '';
         $this->registered = $user['registered'] ?? 0;

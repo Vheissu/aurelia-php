@@ -134,6 +134,8 @@ final class Aurelia
         $container = $this->container->createChild();
         Registration::instance(Request::class, $request)->register($container);
         Registration::instance(Container::class, $container)->register($container);
+        $responseContext = new ResponseContext();
+        Registration::instance(ResponseContext::class, $responseContext)->register($container);
 
         $doc = $this->resolveDocument($document);
         Registration::instance(\Dom\HTMLDocument::class, $doc)->register($container);
@@ -173,9 +175,18 @@ final class Aurelia
             $this->runTasks($container, 'activating');
             $this->runTasks($container, 'activated');
         } catch (\Aurelia\Router\RedirectException $redirect) {
-            return new Response($redirect->status, ['Location' => $redirect->location], '');
+            // headers set on the request's ResponseContext (cookies,
+            // cache-control) survive the redirect; Location always wins
+            $headers = $responseContext->mergeHeaders([]);
+            foreach (array_keys($headers) as $k) {
+                if (strcasecmp($k, 'Location') === 0) {
+                    unset($headers[$k]);
+                }
+            }
+            $headers['Location'] = $redirect->location;
+            return new Response($redirect->status, $headers, '');
         } catch (\Aurelia\Router\NavigationDeniedException) {
-            return new Response(403, ['Content-Type' => 'text/html; charset=utf-8'], '<!DOCTYPE html><html><body>Forbidden</body></html>');
+            return new Response(403, $responseContext->mergeHeaders(['Content-Type' => 'text/html; charset=utf-8']), '<!DOCTYPE html><html><body>Forbidden</body></html>');
         }
 
         if (isset($resolution) && ($title = $resolution->title()) !== null) {
@@ -187,7 +198,11 @@ final class Aurelia
 
         $this->runTasks($container, 'deactivating');
 
-        return new Response($status, ['Content-Type' => 'text/html; charset=utf-8'], $body);
+        return new Response(
+            $responseContext->getStatus() ?? $status,
+            $responseContext->mergeHeaders(['Content-Type' => 'text/html; charset=utf-8']),
+            $body,
+        );
     }
 
     /**
