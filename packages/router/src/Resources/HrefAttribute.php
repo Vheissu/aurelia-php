@@ -31,7 +31,7 @@ final class HrefAttribute
         private readonly Container $container,
         private readonly Router $router,
     ) {
-        $options = $container->has(RouterOptions::class) ? $container->get(RouterOptions::class) : null;
+        $options = $container->has(RouterOptions::class, true) ? $container->get(RouterOptions::class) : null;
         $useHref = !$options instanceof RouterOptions || $options->useHref;
 
         $enabled = $useHref
@@ -49,7 +49,7 @@ final class HrefAttribute
     public function binding(Controller $initiator, ?Controller $parent): void
     {
         $el = $this->element;
-        if ($el === null || !$this->enabled) {
+        if ($el === null) {
             return;
         }
         $value = $this->value;
@@ -57,7 +57,7 @@ final class HrefAttribute
             $el->removeAttribute('href');
             return;
         }
-        if ($this->isExternal($el, $value)) {
+        if (!$this->enabled || $this->isExternal($el, $value)) {
             $el->setAttribute('href', is_string($value) ? $value : (string) $value);
             return;
         }

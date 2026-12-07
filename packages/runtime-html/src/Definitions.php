@@ -103,7 +103,9 @@ final class Definitions
         if ($tcAttr !== null) {
             return [
                 'type' => AttributeComponentDefinition::TYPE,
-                'name' => $tcAttr->name ?? kebabCase(self::stripSuffix($short, 'CustomAttribute')),
+                'name' => $tcAttr->name ?? kebabCase(str_ends_with($short, 'TemplateController')
+                    ? self::stripSuffix($short, 'TemplateController')
+                    : self::stripSuffix($short, 'CustomAttribute')),
                 'aliases' => $tcAttr->aliases,
             ];
         }

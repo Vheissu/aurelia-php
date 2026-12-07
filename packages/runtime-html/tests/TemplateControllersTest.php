@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Aurelia\RuntimeHtml\Tests;
 
+use Aurelia\Kernel\DI;
+use Aurelia\RuntimeHtml\Resources;
+use Aurelia\RuntimeHtml\TemplateController;
+use Aurelia\TemplateCompiler\AttributeComponentDefinition;
 use Aurelia\Testing\Fixture;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -15,6 +19,17 @@ use PHPUnit\Framework\TestCase;
  */
 final class TemplateControllersTest extends TestCase
 {
+    #[Test]
+    public function template_controller_suffix_is_stripped_for_resource_name(): void
+    {
+        // `#[TemplateController]` on `ZebraTemplateController` registers
+        // as 'zebra' — matching createAttributeDefinition(), not
+        // 'zebra-template-controller'
+        $container = DI::createContainer();
+        Resources::registerClass($container, ZebraTemplateController::class);
+        $this->assertSame(ZebraTemplateController::class, $container->find(AttributeComponentDefinition::TYPE, 'zebra'));
+    }
+
     // ------------------------- if / else -------------------------
 
     #[Test]
@@ -365,4 +380,9 @@ final class TemplateControllersTest extends TestCase
         $f = Fixture::create('<input focus.bind="f" value.bind="v">', ['f' => true, 'v' => 'x']);
         $f->assertHtml('<input value="x">');
     }
+}
+
+#[TemplateController]
+final class ZebraTemplateController
+{
 }

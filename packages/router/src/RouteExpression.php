@@ -121,8 +121,10 @@ final class ExprParserState
  */
 final class RouteExpression
 {
-    /** @var array<string, self> */
-    private static array $cache = [];
+    /**
+     * @var array<string, array{0: bool, 1: CompositeSegmentExpression|ScopedSegmentExpression|SegmentGroupExpression|SegmentExpression}>
+     */
+    private static array $pathCache = [];
 
     /**
      * @param array<int|string, string|list<string>> $queryParams
@@ -140,19 +142,27 @@ final class RouteExpression
      */
     public static function parse(string $path, array $queryParams = [], ?string $fragment = null): self
     {
-        $key = $path . '?' . serialize($queryParams) . '#' . $fragment;
-        return self::$cache[$key] ??= self::doParse($path, $queryParams, $fragment);
-    }
-
-    /**
-     * @param array<int|string, string|list<string>> $queryParams
-     */
-    private static function doParse(string $path, array $queryParams, ?string $fragment): self
-    {
         if ($path === '') {
             return new self(false, SegmentExpression::empty(), $queryParams, $fragment);
         }
 
+        // only the path AST is cached (bounded) — params/fragment
+        // attach per call so the cache cannot grow unboundedly
+        $parsed = self::$pathCache[$path] ?? null;
+        if ($parsed === null) {
+            if (count(self::$pathCache) >= 512) {
+                self::$pathCache = [];
+            }
+            $parsed = self::$pathCache[$path] = self::doParse($path);
+        }
+        return new self($parsed[0], $parsed[1], $queryParams, $fragment);
+    }
+
+    /**
+     * @return array{0: bool, 1: CompositeSegmentExpression|ScopedSegmentExpression|SegmentGroupExpression|SegmentExpression}
+     */
+    private static function doParse(string $path): array
+    {
         $state = new ExprParserState($path);
         $state->record();
         $isAbsolute = $state->consumeOptional('/');
@@ -160,7 +170,7 @@ final class RouteExpression
         $state->ensureDone();
         $state->discard();
 
-        return new self($isAbsolute, $root, $queryParams, $fragment);
+        return [$isAbsolute, $root];
     }
 
     /**

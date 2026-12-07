@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Aurelia\RuntimeHtml\Tests;
 
+use Aurelia\Kernel\DI;
 use Aurelia\RuntimeHtml\AppTask;
 use Aurelia\RuntimeHtml\Aurelia;
 use Aurelia\RuntimeHtml\CustomElement;
 use Aurelia\RuntimeHtml\Bindable;
+use Aurelia\RuntimeHtml\HtmlOnlyElement;
 use Aurelia\RuntimeHtml\Request;
+use Aurelia\RuntimeHtml\Resources;
+use Aurelia\RuntimeHtml\ResourceResolver;
+use Aurelia\TemplateCompiler\ElementComponentDefinition;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -17,6 +22,35 @@ use PHPUnit\Framework\TestCase;
  */
 final class AppTest extends TestCase
 {
+    #[Test]
+    public function request_header_lookup_is_case_insensitive_and_joins_lists(): void
+    {
+        $r = new Request('GET', '/', headers: ['ACCEPT-Language' => 'de-AT', 'X-Multi' => ['a', 'b']]);
+        $this->assertSame('de-AT', $r->header('accept-language'));
+        $this->assertSame('a, b', $r->header('x-multi'));
+        $this->assertSame('fallback', $r->header('missing', 'fallback'));
+        $this->assertNull($r->header('missing'));
+    }
+
+    #[Test]
+    public function later_element_definition_overrides_the_def_resource_key(): void
+    {
+        // re-registering a name must update `au:resource:*-def:*` too —
+        // ResourceResolver::el() resolves the last definition, not the first
+        $container = DI::createContainer();
+        Resources::registerDefinition($container, new ElementComponentDefinition(
+            name: 'dupe-el',
+            type: HtmlOnlyElement::class,
+            template: '<i>one</i>',
+        ));
+        Resources::registerDefinition($container, new ElementComponentDefinition(
+            name: 'dupe-el',
+            type: HtmlOnlyElement::class,
+            template: '<i>two</i>',
+        ));
+        $this->assertSame('<i>two</i>', (new ResourceResolver())->el($container, 'dupe-el')?->template);
+    }
+
     #[Test]
     public function handle_renders_document_shell(): void
     {

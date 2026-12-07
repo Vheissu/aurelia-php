@@ -139,7 +139,7 @@ final class Router
     {
         $location = is_string($instruction)
             ? $this->qualifyUrl($instruction)
-            : $this->generateUrl($instruction, null, null);
+            : $this->generateUrl($instruction, null, $this->basePath);
         throw new RedirectException($location, $status);
     }
 
@@ -555,6 +555,7 @@ final class Router
         MatchedRoute $rr,
         ?ViewportInstruction $originalVi,
         ?ConfigurableRoute $route = null,
+        int $redirectDepth = 0,
     ): RouteNode {
         $route ??= $rr->route->endpoint->route;
         $ctx = $node->context;
@@ -610,6 +611,10 @@ final class Router
             return $childNode;
         }
 
+        if ($redirectDepth >= 10) {
+            throw new RouterException("Redirect loop detected for route '{$route->path}' -> '{$handler->redirectTo}'.");
+        }
+
         // redirectTo: migrate dynamic segments then re-recognize
         $origSegs = $this->flattenSegments($route->path);
         $redirSegs = $this->flattenSegments($handler->redirectTo);
@@ -646,7 +651,7 @@ final class Router
             null,
             $vi->children,
         );
-        return $this->createConfiguredNode($node, $nvi, $redirRR, $originalVi);
+        return $this->createConfiguredNode($node, $nvi, $redirRR, $originalVi, null, $redirectDepth + 1);
     }
 
     /**
@@ -783,7 +788,7 @@ final class Router
         }
         // string / instruction → redirect
         throw new RedirectException(
-            is_string($ret) ? $this->qualifyUrl($ret) : $this->generateUrl($ret, null, null),
+            is_string($ret) ? $this->qualifyUrl($ret) : $this->generateUrl($ret, null, $this->basePath),
             302,
         );
     }

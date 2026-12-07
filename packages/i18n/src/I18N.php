@@ -143,7 +143,6 @@ final class I18N
             $abs < 31536000 => [intdiv($diff, 2592000), 'month'],
             default => [intdiv($diff, 31536000), 'year'],
         };
-        $fmt = new \IntlDateFormatter('en', \IntlDateFormatter::NONE, \IntlDateFormatter::NONE);
         $a = abs($value);
         $plural = $a === 1 ? $unit : $unit . 's';
         return $value < 0 ? "$a $plural ago" : "in $a $plural";
@@ -154,10 +153,7 @@ final class I18N
      */
     public function negotiate(Request $request): ?string
     {
-        $header = $request->headers['accept-language'] ?? $request->headers['Accept-Language'] ?? '';
-        if (is_array($header)) {
-            $header = implode(',', $header);
-        }
+        $header = $request->header('accept-language', '') ?? '';
         if ($header === '') {
             return null;
         }
@@ -174,8 +170,19 @@ final class I18N
         }
         $weighted = [];
         foreach (explode(',', $header) as $part) {
-            [$tag, $q] = array_pad(explode(';q=', trim($part), 2), 2, '1.0');
-            $weighted[trim($tag)] = (float) $q;
+            $sc = strpos($part, ';');
+            $tag = trim($sc === false ? $part : substr($part, 0, $sc));
+            if ($tag === '') {
+                continue;
+            }
+            $q = 1.0;
+            if (preg_match('/;\s*q\s*=\s*([0-9]+(?:\.[0-9]+)?)/i', $part, $qm)) {
+                $q = (float) $qm[1];
+            }
+            if ($q <= 0.0) {
+                continue;
+            }
+            $weighted[$tag] = max($q, $weighted[$tag] ?? 0.0);
         }
         arsort($weighted);
         foreach (array_keys($weighted) as $tag) {

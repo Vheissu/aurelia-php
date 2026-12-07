@@ -89,4 +89,15 @@ final class Request
             throw RuntimeHtmlException::create(RuntimeHtmlError::InvalidRequest);
         }
     }
+
+    /** Case-insensitive header lookup; list values join with ', '. */
+    public function header(string $name, ?string $default = null): ?string
+    {
+        foreach ($this->headers as $k => $v) {
+            if (strcasecmp($k, $name) === 0) {
+                return is_array($v) ? implode(', ', $v) : $v;
+            }
+        }
+        return $default;
+    }
 }

@@ -11,6 +11,8 @@ use Aurelia\RuntimeHtml\Request;
 use Aurelia\Router\CurrentRoute;
 use Aurelia\Router\Route;
 use Aurelia\Router\RouteContext;
+use Aurelia\Router\RouteExpression;
+use Aurelia\Router\RouterException;
 use Aurelia\Router\RouteNode;
 use Aurelia\Router\Router;
 use Aurelia\Router\RouterConfiguration;
@@ -143,6 +145,32 @@ final class RouterTest extends TestCase
         $this->assertSame('/new/7', $r->headers['Location']);
     }
 
+    #[Test]
+    public function router_redirect_instruction_array_respects_base_path(): void
+    {
+        $r = self::au(['basePath' => '/app'])->handle(new Request('GET', '/app/redir-api-arr'));
+        $this->assertSame(302, $r->status);
+        $this->assertSame('/app/users/7', $r->headers['Location']);
+    }
+
+    #[Test]
+    public function can_load_instruction_array_respects_base_path(): void
+    {
+        $r = self::au(['basePath' => '/app'])->handle(new Request('GET', '/app/redir-arr'));
+        $this->assertSame(302, $r->status);
+        $this->assertSame('/app/users/7', $r->headers['Location']);
+    }
+
+    #[Test]
+    public function circular_redirect_to_throws_router_exception(): void
+    {
+        $au = new Aurelia();
+        $au->register(RouterConfiguration::class);
+        $au->app(LoopApp::class, '<!doctype html><html><head><title></title></head><body><loop-app></loop-app></body></html>');
+        $this->expectException(RouterException::class);
+        $au->handle(new Request('GET', '/la'));
+    }
+
     // ------------------------------------------------------- fallback
 
     #[Test]
@@ -252,6 +280,21 @@ final class RouterTest extends TestCase
         $this->assertStringContainsString('<a href="#frag">f</a>', $r->body);
         $this->assertStringContainsString('<a href="http://x.io">x</a>', $r->body);
         $this->assertStringContainsString('<a href="/abs">abs</a>', $r->body);
+    }
+
+    #[Test]
+    public function use_href_false_leaves_plain_anchors_untouched(): void
+    {
+        // RouterOptions resolves through ancestor containers — the
+        // routed page's node container must see useHref: false, and a
+        // disabled href attr restores the literal value instead of
+        // rewriting or dropping it
+        $r = self::au(['useHref' => false])->handle(new Request('GET', '/links'));
+        $this->assertSame(200, $r->status);
+        $this->assertStringContainsString('<a href="about">go</a>', $r->body);
+        $this->assertStringContainsString('<a target="_blank" href="about">new</a>', $r->body);
+        $this->assertStringContainsString('<link rel="stylesheet" href="app.css">', $r->body);
+        $this->assertStringNotContainsString('href="/about"', $r->body);
     }
 
     // -------------------------------------------------------- base path
@@ -595,6 +638,25 @@ final class RouterTest extends TestCase
         // time — after the host's own binding ran
         $this->assertSame(['binding:host', 'loading:inner'], LoadLog::$log);
     }
+
+    // ------------------------------------------------- route expression
+
+    #[Test]
+    public function route_expression_cache_is_bounded_and_params_are_per_call(): void
+    {
+        // > 512 distinct paths must not exhaust or corrupt the AST
+        // cache, and same-path parses keep their own params/fragment
+        for ($i = 0; $i < 600; $i++) {
+            $e = RouteExpression::parse("p{$i}");
+            $this->assertSame("p{$i}", $e->toInstructions()[0]->component);
+        }
+        $a = RouteExpression::parse('users/:id', ['q' => '1'], 'f1');
+        $b = RouteExpression::parse('users/:id', ['q' => '2'], 'f2');
+        $this->assertSame(['q' => '1'], $a->queryParams);
+        $this->assertSame(['q' => '2'], $b->queryParams);
+        $this->assertSame('f1', $a->fragment);
+        $this->assertSame('f2', $b->fragment);
+    }
 }
 
 // ================================================================ fixtures
@@ -606,7 +668,7 @@ final class HomePage
 }
 
 #[CustomElement(name: 'user-page', template: '<h1>user ${id}</h1>')]
-#[Route(path: 'users/:id', title: 'User')]
+#[Route(path: 'users/:id', title: 'User', id: 'user')]
 final class UserPage
 {
     public static array $seenParams = [];
@@ -758,6 +820,39 @@ final class ApiRedirPage
     }
 }
 
+#[CustomElement(name: 'link-page', template: '<a href="about">go</a><a href="https://x.io">x</a><a href="about" target="_blank">new</a><link rel="stylesheet" href="app.css">')]
+#[Route(path: 'links')]
+final class LinkPage
+{
+}
+
+#[CustomElement(name: 'arr-redir', template: '<s>arr</s>')]
+#[Route(path: 'redir-arr')]
+final class ArrRedirPage
+{
+    /** @param array<string,string> $p */
+    public function canLoad(array $p): mixed
+    {
+        // instruction array -> handleGuardResult -> generateUrl
+        return ['component' => 'user', 'params' => ['id' => 7]];
+    }
+}
+
+#[CustomElement(name: 'api-arr-redir', template: '<s>api2</s>')]
+#[Route(path: 'redir-api-arr')]
+final class ApiArrRedirPage
+{
+    public function __construct(private readonly Router $router)
+    {
+    }
+
+    /** @param array<string,string> $p */
+    public function canLoad(array $p): mixed
+    {
+        $this->router->redirect(['component' => 'user', 'params' => ['id' => 7]]);
+    }
+}
+
 #[CustomElement(name: 'search-page', template: '<i>q=${q} qp=${qp}</i>')]
 #[Route(path: 'search')]
 final class SearchPage
@@ -833,6 +928,9 @@ final class RtCheckPage
     DenyPage::class,
     RedirPage::class,
     ApiRedirPage::class,
+    LinkPage::class,
+    ArrRedirPage::class,
+    ApiArrRedirPage::class,
     SearchPage::class,
     CtxInfo::class,
     RtCheckPage::class,
@@ -1289,5 +1387,16 @@ final class DefHostPage
 #[CustomElement(name: 'def-host-app', template: '<au-viewport></au-viewport>')]
 #[Route(routes: [DefHostPage::class])]
 final class DefHostApp
+{
+}
+
+// ------------------------------------------------- redirect-loop fixture
+
+#[CustomElement(name: 'loop-app', template: '<au-viewport></au-viewport>')]
+#[Route(routes: [
+    ['path' => 'la', 'redirectTo' => 'lb'],
+    ['path' => 'lb', 'redirectTo' => 'la'],
+])]
+final class LoopApp
 {
 }

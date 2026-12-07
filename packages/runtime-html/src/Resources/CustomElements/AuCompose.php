@@ -60,7 +60,7 @@ final class AuCompose
             $viewScope = Scope::create($component['vm']);
         }
 
-        $def = $component['def'] !== null && $component['def']->template !== null
+        $def = $this->template === null && $component['def'] !== null && $component['def']->template !== null
             ? $component['def']
             : new ElementComponentDefinition(
                 name: 'au-compose-anonymous',

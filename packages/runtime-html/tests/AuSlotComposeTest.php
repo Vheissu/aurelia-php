@@ -95,6 +95,18 @@ final class AuSlotComposeTest extends TestCase
     }
 
     #[Test]
+    public function compose_explicit_template_overrides_component_template(): void
+    {
+        // an explicit template must win over the component's own
+        $f = Fixture::create(
+            '<au-compose component.bind="cmp" template="<em>override</em>"></au-compose>',
+            ['cmp' => GreetingEl::class],
+            [GreetingEl::class],
+        );
+        $f->assertHtml('<em>override</em>');
+    }
+
+    #[Test]
     public function let_to_binding_context_on_element(): void
     {
         $f = Fixture::create('<div><let x.bind="5"></let>${x}</div>', []);

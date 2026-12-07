@@ -184,6 +184,16 @@ final class InterpolationBindingTest extends TestCase
     }
 
     #[Test]
+    public function sanitize_strips_metadata_elements_srcdoc_and_dangerous_poster(): void
+    {
+        $f = Fixture::create(
+            '<div innerhtml.bind="x | sanitize"></div>',
+            ['x' => '<b>ok</b><base href="https://evil/"><meta charset="utf-8"><link rel="stylesheet" href="x.css"><video poster="javascript:bad()"></video><img src="ok.png" srcdoc="<p>t</p>">'],
+        );
+        $f->assertHtml('<div><b>ok</b><video></video><img src="ok.png"></div>');
+    }
+
+    #[Test]
     public function two_way_bindable_write_back_feeds_later_target(): void
     {
         // A custom attribute's from-view bindable must write back to the

@@ -10,6 +10,9 @@ namespace Aurelia\I18n;
  */
 final class I18nTranslator
 {
+    /** @var array<string, true> */
+    private array $missingFiles = [];
+
     public function __construct(
         public readonly I18nConfigurationOptions $options = new I18nConfigurationOptions(),
     ) {
@@ -30,13 +33,17 @@ final class I18nTranslator
      *
      * @param array<string, mixed> $params
      */
-    public function translate(string $key, array $params, string $lng): ?string
+    public function translate(string $key, array $params, string $lng, int $depth = 0): ?string
     {
+        if ($depth >= 10) {
+            // circular $t() references must not recurse forever
+            return null;
+        }
         [$ns, $keyPart] = $this->splitNs($key);
         foreach ($this->languageChain($lng) as $candidate) {
             $value = $this->lookup($candidate, $ns, $keyPart, $params);
             if ($value !== null) {
-                return $this->interpolate($value, $params, $candidate);
+                return $this->interpolate($value, $params, $candidate, $depth);
             }
         }
         return null;
@@ -112,9 +119,18 @@ final class I18nTranslator
         if ($table !== null) {
             return $table;
         }
+        // path traversal guard — $lng can come from user input
+        foreach ([$lng, $ns] as $seg) {
+            if (str_contains($seg, '/') || str_contains($seg, '\\') || str_contains($seg, "\0") || str_contains($seg, '..')) {
+                return null;
+            }
+        }
         $path = $this->options->resourcesPath;
         if ($path !== null) {
             $file = rtrim($path, '/') . "/{$lng}/{$ns}.json";
+            if (isset($this->missingFiles[$file])) {
+                return null;
+            }
             if (is_file($file)) {
                 $decoded = json_decode((string) file_get_contents($file), true);
                 if (is_array($decoded)) {
@@ -123,6 +139,7 @@ final class I18nTranslator
                     return $decoded;
                 }
             }
+            $this->missingFiles[$file] = true;
         }
         return null;
     }
@@ -145,12 +162,12 @@ final class I18nTranslator
     }
 
     /** @param array<string, mixed> $params */
-    private function interpolate(string $template, array $params, string $lng): string
+    private function interpolate(string $template, array $params, string $lng, int $depth = 0): string
     {
         // $t(key) nesting (before interpolation)
         $template = preg_replace_callback(
             '/\$t\(([^)]+)\)/',
-            fn (array $m) => $this->translate(trim($m[1]), $params, $lng) ?? $m[1],
+            fn (array $m) => $this->translate(trim($m[1]), $params, $lng, $depth + 1) ?? $m[1],
             $template,
         ) ?? $template;
         // {{- x}} raw, {{x}} escaped

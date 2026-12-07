@@ -110,14 +110,10 @@ final class Resources
     private static function registerDefinitionKeys(Container $container, ComponentDefinition $def, string $prefix): void
     {
         $key = $prefix . $def->name;
-        if (!$container->has($key)) {
-            Registration::instance($key, $def)->register($container);
-        }
+        Registration::instance($key, $def)->register($container);
         foreach ($def->aliases as $alias) {
             $aliasKey = $prefix . $alias;
-            if (!$container->has($aliasKey)) {
-                Registration::instance($aliasKey, $def)->register($container);
-            }
+            Registration::instance($aliasKey, $def)->register($container);
         }
     }
 }

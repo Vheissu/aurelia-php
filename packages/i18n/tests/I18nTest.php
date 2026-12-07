@@ -118,6 +118,58 @@ final class I18nTest extends TestCase
     }
 
     #[Test]
+    public function negotiate_is_case_insensitive_and_honors_q_values(): void
+    {
+        $o = new I18nConfigurationOptions();
+        $o->resources = self::resources();
+        $tr = new I18nTranslator($o);
+        // uppercase header name + whitespace around ';' and 'q='
+        $i = new I18N($tr, new Request('GET', '/', headers: ['ACCEPT-LANGUAGE' => 'en-US ; q=0.1, de ; q=0.8']));
+        $this->assertSame('de', $i->getLocale());
+        // q=0 means unacceptable -> en wins even though de is listed
+        $i2 = new I18N($tr, new Request('GET', '/', headers: ['accept-language' => 'de;q=0, en;q=0.5']));
+        $this->assertSame('en', $i2->getLocale());
+        // q=0 for everything falls back to the configured locale
+        $o2 = new I18nConfigurationOptions();
+        $o2->lng = 'en';
+        $o2->resources = self::resources();
+        $i3 = new I18N(new I18nTranslator($o2), new Request('GET', '/', headers: ['accept-language' => 'de;q=0']));
+        $this->assertSame('en', $i3->getLocale());
+    }
+
+    #[Test]
+    public function translator_rejects_traversal_and_survives_circular_t(): void
+    {
+        $dir = sys_get_temp_dir() . '/au-i18n-' . uniqid();
+        mkdir($dir . '/res/en', 0777, true);
+        file_put_contents($dir . '/res/en/translation.json', json_encode(['k' => 'v']));
+        // reachable only via traversal: res/../outside/translation.json
+        mkdir($dir . '/outside', 0777, true);
+        file_put_contents($dir . '/outside/translation.json', json_encode(['k' => 'PWNED']));
+
+        $o = new I18nConfigurationOptions();
+        $o->resourcesPath = $dir . '/res';
+        $o->fallbackLng = 'zz'; // nowhere to fall back to
+        $tr = new I18nTranslator($o);
+        $this->assertSame('v', $tr->translate('k', [], 'en'));
+        $this->assertNull($tr->translate('k', [], '../outside'));
+        $this->assertNull($tr->translate('k', [], 'en/../../outside'));
+
+        // '..' namespace cannot escape either
+        $o->ns = ['translation', '..'];
+        $this->assertNull($tr->translate('..:k', [], 'en'));
+
+        // circular $t() nesting caps at depth 10 instead of recursing forever
+        $o2 = new I18nConfigurationOptions();
+        $o2->resources = ['en' => ['translation' => [
+            'loopa' => 'A$t(loopb)',
+            'loopb' => 'B$t(loopa)',
+        ]]];
+        $i = new I18N(new I18nTranslator($o2));
+        $this->assertSame('ABABABABABloopa', $i->tr('loopa'));
+    }
+
+    #[Test]
     public function fallback_lng_chain_walks_in_order(): void
     {
         $o = new I18nConfigurationOptions();

@@ -44,7 +44,7 @@ abstract class Binding extends AstEvaluator
         $this->target = $target;
         $this->targetProperty = $targetProperty;
         $this->mode = $mode;
-        parent::__construct($container->has(ContainerResourceLookup::class)
+        parent::__construct($container->has(ContainerResourceLookup::class, true)
             ? $container->get(ContainerResourceLookup::class)
             : new ContainerResourceLookup($container));
     }

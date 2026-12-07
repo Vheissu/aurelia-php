@@ -194,6 +194,39 @@ final class ResetForm
     }
 }
 
+#[CustomElement(name: 'two-obj-form', template: '<b>${total}|${e1}|${e2}</b>')]
+final class TwoObjForm
+{
+    public int $total = -1;
+    public int $e1 = -1;
+    public int $e2 = -1;
+    public PersonModel $p1;
+    public PersonModel $p2;
+
+    public function __construct(
+        #[Inject(new NewInstanceForScope(ValidationController::class))]
+        private readonly ?ValidationController $controller = null,
+    ) {
+        $this->p1 = new PersonModel();
+        $this->p2 = new PersonModel();
+    }
+
+    public function binding(): void
+    {
+        // identical rule on two distinct objects — dedupe must key on
+        // the object too, or the second object's results get dropped
+        (new ValidationRules())->on($this->p1)->ensure('name')->required();
+        (new ValidationRules())->on($this->p2)->ensure('name')->required();
+        $this->controller?->addObject($this->p1);
+        $this->controller?->addObject($this->p2);
+        $result = $this->controller?->validate();
+        $results = $result?->results ?? [];
+        $this->total = count($results);
+        $this->e1 = count(array_filter($results, fn ($r) => $r->object === $this->p1 && !$r->valid));
+        $this->e2 = count(array_filter($results, fn ($r) => $r->object === $this->p2 && !$r->valid));
+    }
+}
+
 final class ValidationHtmlTest extends TestCase
 {
     private static function au(string $root, string $tag): Aurelia
@@ -232,6 +265,14 @@ final class ValidationHtmlTest extends TestCase
         $r = $au->handle(new Request('GET', '/'));
         $this->assertStringContainsString('Name is required.|', $r->body);
         $this->assertStringContainsString('|2</i>', $r->body); // required + manual error
+    }
+
+    #[Test]
+    public function two_objects_sharing_rules_both_report_errors(): void
+    {
+        $au = self::au(TwoObjForm::class, 'two-obj-form');
+        $r = $au->handle(new Request('GET', '/'));
+        $this->assertStringContainsString('2|1|1', $r->body);
     }
 
     #[Test]

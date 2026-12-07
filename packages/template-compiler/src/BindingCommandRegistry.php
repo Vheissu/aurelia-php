@@ -48,7 +48,7 @@ final class BindingCommandRegistry
             return $command;
         }
         if (is_string($command)) {
-            if ($container->has($command)) {
+            if ($container->has($command, true)) {
                 /** @var BindingCommandInterface */
                 $resolved = $container->get($command);
             } else {
@@ -59,7 +59,7 @@ final class BindingCommandRegistry
         }
         // user commands registered through the container resource keys
         $key = 'au:resource:binding-command:' . $name;
-        if ($container->has($key)) {
+        if ($container->has($key, true)) {
             /** @var BindingCommandInterface */
             $resolved = $container->get($key);
             return $this->commands[$name] = $resolved;

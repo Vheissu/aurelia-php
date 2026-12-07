@@ -137,7 +137,7 @@ final class ValidationController
                     // de-dupe (group rules produce identical results per property)
                     $exists = false;
                     foreach ($newResults as $r) {
-                        if ($r->propertyName === $result->propertyName && $r->rule === $result->rule) {
+                        if ($r->object === $result->object && $r->propertyName === $result->propertyName && $r->rule === $result->rule) {
                             $exists = true;
                             break;
                         }

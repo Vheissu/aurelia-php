@@ -12,7 +12,7 @@ namespace Aurelia\RuntimeHtml\Resources\ValueConverters;
 final class HtmlSanitizer
 {
     /** @var list<string> */
-    private const array FORBIDDEN_TAGS = ['script', 'style', 'iframe', 'object', 'embed', 'form'];
+    private const array FORBIDDEN_TAGS = ['script', 'style', 'iframe', 'object', 'embed', 'form', 'base', 'meta', 'link', 'applet'];
 
     private static ?\Dom\HTMLDocument $doc = null;
 
@@ -41,9 +41,9 @@ final class HtmlSanitizer
                     $remove = [];
                     foreach ($child->attributes as $attr) {
                         $name = strtolower($attr->nodeName);
-                        if (str_starts_with($name, 'on')) {
+                        if (str_starts_with($name, 'on') || $name === 'srcdoc') {
                             $remove[] = $attr->nodeName;
-                        } elseif (in_array($name, ['href', 'src', 'xlink:href', 'formaction', 'action', 'srcdoc'], true)) {
+                        } elseif (in_array($name, ['href', 'src', 'xlink:href', 'formaction', 'action', 'poster', 'background'], true)) {
                             $v = preg_replace('/[\x00-\x20\x7f]+/', '', strtolower($attr->nodeValue ?? ''));
                             if ($v !== null && (str_starts_with($v, 'javascript:') || str_starts_with($v, 'data:') || str_starts_with($v, 'vbscript:'))) {
                                 $remove[] = $attr->nodeName;
