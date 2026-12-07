@@ -248,6 +248,35 @@ final class CliTest extends TestCase
     }
 
     #[Test]
+    public function make_component_html_flag_before_name_still_works(): void
+    {
+        $this->writeProject();
+        chdir($this->dir);
+        // --html is a boolean flag: it must not swallow the name arg
+        [$code] = $this->cli('make:component', '--html', 'BadgeBefore');
+        $this->assertSame(0, $code);
+        $this->assertFileExists($this->dir . '/src/Components/badge-before.html');
+        $this->assertFileExists($this->dir . '/src/Components/BadgeBefore.php');
+    }
+
+    #[Test]
+    public function make_usage_error_shows_kebab_subcommand(): void
+    {
+        $this->writeProject();
+        chdir($this->dir);
+        // the usage text must name the CLI subcommand (kebab), not the
+        // generator method name (camel)
+        $m = new \ReflectionMethod(Application::class, 'cmdMake');
+        try {
+            $m->invoke(new Application(), [], [], 'templateController');
+            $this->fail('expected usage error');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('make:template-controller', $e->getMessage());
+            $this->assertStringNotContainsString('make:templateController', $e->getMessage());
+        }
+    }
+
+    #[Test]
     public function make_resource_kinds_use_suffix_conventions(): void
     {
         $this->writeProject();

@@ -91,7 +91,7 @@ final class RetryInterceptor
         }
 
         $cfg['counter']++;
-        usleep($this->calculateDelay($cfg) * 1000);
+        usleep(max(0, $this->calculateDelay($cfg)) * 1000);
 
         $newRequest = $cfg['requestClone']->clone();
         $newRequest->retry = $cfg;

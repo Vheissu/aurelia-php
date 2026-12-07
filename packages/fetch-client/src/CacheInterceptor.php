@@ -24,6 +24,9 @@ final class CacheInterceptor
     /** @var array<string, array{time: int, response: Response}> */
     private array $store = [];
 
+    /** @var \WeakMap<Response, true>|null */
+    private ?\WeakMap $hits = null;
+
     /** @var list<string> */
     private readonly array $methods;
     private readonly ?int $ttl;
@@ -57,12 +60,22 @@ final class CacheInterceptor
             unset($this->store[$key]);
             return $request;
         }
-        return $entry['response']->clone();
+        $clone = $entry['response']->clone();
+        // mark the hit so response() does not treat it as a fresh
+        // transport result and reset the entry's expiry time
+        $this->hits ??= new \WeakMap();
+        $this->hits[$clone] = true;
+        return $clone;
     }
 
     public function response(Response $response, Request $request): Response
     {
-        if ($this->cacheable($request)) {
+        if (isset($this->hits[$response])) {
+            return $response;
+        }
+        // only successful (2xx) responses are cached — error pages
+        // must not poison the cache
+        if ($this->cacheable($request) && $response->ok) {
             $this->store[($this->key)($request)] = ['time' => time(), 'response' => $response->clone()];
         }
         return $response;

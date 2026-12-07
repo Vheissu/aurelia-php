@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Aurelia\FetchClient\Tests;
 
 use Aurelia\FetchClient\CacheInterceptor;
+use Aurelia\FetchClient\CurlTransport;
 use Aurelia\FetchClient\FetchClientException;
 use Aurelia\FetchClient\FetchError;
 use Aurelia\FetchClient\HttpClient;
@@ -89,6 +90,20 @@ final class HttpClientTest extends TestCase
         $c->get('/x', ['headers' => ['X-B' => '9']]);
         $this->assertSame('1', $t->requests[0]->header('X-A'));
         $this->assertSame('9', $t->requests[0]->header('X-B'));
+    }
+
+    #[Test]
+    public function init_headers_override_defaults_case_insensitively(): void
+    {
+        // 'content-type' must replace 'Content-Type', not duplicate it
+        $t = new FakeTransport();
+        $c = $this->client($t);
+        $c->configure(fn ($c) => $c->withDefaults(['headers' => ['Content-Type' => 'text/plain', 'X-A' => '1']]));
+        $c->post('/x', 'raw', ['headers' => ['content-type' => 'application/custom']]);
+        $names = array_keys($t->requests[0]->headers);
+        $this->assertSame(1, count(array_filter($names, fn ($n) => strcasecmp($n, 'Content-Type') === 0)));
+        $this->assertSame('application/custom', $t->requests[0]->header('Content-Type'));
+        $this->assertSame('1', $t->requests[0]->header('X-A'));
     }
 
     #[Test]
@@ -259,6 +274,73 @@ final class HttpClientTest extends TestCase
         $this->assertSame('first', $c->get('/x')->text());
         $this->assertSame('first', $c->get('/x')->text());
         $this->assertCount(1, $t->requests);
+    }
+
+    #[Test]
+    public function curl_transport_parse_raw_headers_returns_only_the_final_block(): void
+    {
+        // 100-continue preamble must not leak into status or headers
+        $parsed = CurlTransport::parseRawHeaders(
+            "HTTP/1.1 100 Continue\r\nX-Interim: no\r\n\r\nHTTP/1.1 200 OK\r\nX-Final: yes\r\nContent-Type: text/plain\r\n\r\n",
+        );
+        $this->assertSame('OK', $parsed['statusText']);
+        $this->assertSame(['X-Final' => 'yes', 'Content-Type' => 'text/plain'], $parsed['headers']);
+
+        // redirect chain (CURLOPT_FOLLOWLOCATION) — only the last block counts
+        $parsed = CurlTransport::parseRawHeaders(
+            "HTTP/1.1 301 Moved Permanently\r\nLocation: /new\r\nX-Old: 1\r\n\r\nHTTP/1.1 200 OK\r\nX-New: 2\r\n\r\n",
+        );
+        $this->assertSame('OK', $parsed['statusText']);
+        $this->assertSame(['X-New' => '2'], $parsed['headers']);
+    }
+
+    #[Test]
+    public function cache_does_not_store_error_responses(): void
+    {
+        $t = new FakeTransport();
+        $cache = new CacheInterceptor();
+        $c = $this->client($t);
+        $c->configure(fn ($c) => $c->withInterceptor($cache));
+        $t->queue = [
+            new Response(500, 'Err', [], 'u', 'fail1'),
+            new Response(500, 'Err', [], 'u', 'fail2'),
+        ];
+        $this->assertSame('fail1', $c->get('/x')->text());
+        $this->assertSame('fail2', $c->get('/x')->text());
+        $this->assertCount(2, $t->requests);
+    }
+
+    #[Test]
+    public function cache_hit_does_not_reset_entry_expiry(): void
+    {
+        $t = new FakeTransport();
+        $cache = new CacheInterceptor(['ttl' => 60]);
+        $c = $this->client($t);
+        $c->configure(fn ($c) => $c->withInterceptor($cache));
+
+        // seed an entry whose timestamp is already old (still fresh)
+        $ref = new \ReflectionProperty(CacheInterceptor::class, 'store');
+        $past = time() - 30;
+        $ref->setValue($cache, ['GET /x' => ['time' => $past, 'response' => new Response(200, 'OK', [], 'u', 'cached')]]);
+
+        $r = $c->get('/x');
+        $this->assertSame('cached', $r->text());
+        $this->assertCount(0, $t->requests);
+        // the stored timestamp must be untouched — a hit is not a refill
+        $store = $ref->getValue($cache);
+        $this->assertSame($past, $store['GET /x']['time']);
+    }
+
+    #[Test]
+    public function retry_with_negative_custom_delay_does_not_throw(): void
+    {
+        $t = new FakeTransport();
+        $t->queue = [new \RuntimeException('boom'), new Response(200, 'OK', [], 'u', 'recovered')];
+        $c = $this->client($t);
+        $c->configure(fn ($c) => $c->withRetry(['maxRetries' => 1, 'strategy' => fn (): int => -5]));
+        $r = $c->get('/x');
+        $this->assertSame('recovered', $r->text());
+        $this->assertCount(2, $t->requests);
     }
 
     #[Test]

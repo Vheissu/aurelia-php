@@ -19,6 +19,8 @@ use Aurelia\TemplateCompiler\ElementComponentDefinition;
  */
 final class Application
 {
+    private const array BOOL_FLAGS = ['html' => true, 'help' => true];
+
     /**
      * @param list<string> $argv
      */
@@ -66,6 +68,9 @@ final class Application
                 $kv = explode('=', substr($arg, 2), 2);
                 if (count($kv) === 2) {
                     $opt[$kv[0]] = $kv[1];
+                } elseif (isset(self::BOOL_FLAGS[$kv[0]])) {
+                    // boolean flags never consume the following arg
+                    $opt[$kv[0]] = true;
                 } elseif ($i + 1 < $count && !str_starts_with($args[$i + 1], '--')) {
                     // --key value form (positional args precede options)
                     $opt[$kv[0]] = $args[++$i];
@@ -132,7 +137,8 @@ final class Application
     {
         $name = $pos[0] ?? null;
         if ($name === null) {
-            throw new \RuntimeException("Usage: aurelia make:{$kind} <Name> [--route=<path>] [--html]");
+            $usage = strtolower((string) preg_replace('/([a-z0-9])([A-Z])/', '$1-$2', $kind));
+            throw new \RuntimeException("Usage: aurelia make:{$usage} <Name> [--route=<path>] [--html]");
         }
         $project = Project::locate(self::cwd());
         $gen = new Generator($project);

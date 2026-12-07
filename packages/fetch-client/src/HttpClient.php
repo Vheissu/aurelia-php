@@ -115,6 +115,29 @@ final class HttpClient
         }
     }
 
+    /**
+     * Merge header maps case-insensitively: an init header matching a
+     * default header under a different case replaces the old key, so
+     * duplicate Content-Type/content-type headers are never sent.
+     *
+     * @param array<string, string> $defaults
+     * @param array<string, string> $init
+     * @return array<string, string>
+     */
+    private static function mergeHeaders(array $defaults, array $init): array
+    {
+        $headers = $defaults;
+        foreach ($init as $name => $value) {
+            foreach ($headers as $existing => $_) {
+                if ($existing !== $name && strcasecmp((string) $existing, (string) $name) === 0) {
+                    unset($headers[$existing]);
+                }
+            }
+            $headers[$name] = $value;
+        }
+        return $headers;
+    }
+
     /** @param array<string, mixed> $init */
     public function buildRequest(Request|string $input, array $init): Request
     {
@@ -127,7 +150,7 @@ final class HttpClient
         $request = new Request(
             method: strtoupper((string) ($init['method'] ?? $defaults['method'] ?? 'GET')),
             url: $this->requestUrl($input),
-            headers: array_merge((array) ($defaults['headers'] ?? []), (array) ($init['headers'] ?? [])),
+            headers: self::mergeHeaders((array) ($defaults['headers'] ?? []), (array) ($init['headers'] ?? [])),
             body: '',
             options: (array) ($init['options'] ?? $defaults['options'] ?? []),
         );
