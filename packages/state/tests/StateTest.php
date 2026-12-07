@@ -112,8 +112,9 @@ final class StateTest extends TestCase
     public function from_state_and_state_command_and_behavior_render(): void
     {
         $r = self::au(CounterApp::class, 'counter-app')->handle(new Request('GET', '/'));
-        // FromState assigned before binding: 10; +2 dispatches in binding
-        $this->assertStringContainsString('<b>10</b>', $r->body);
+        // FromState stays subscribed: the two dispatches during binding
+        // reach the property before render (10 + 2 = 12)
+        $this->assertStringContainsString('<b>12</b>', $r->body);
         // .state / & state read the store as of bind time (12 after dispatches)
         $this->assertStringContainsString('data-v="12"', $r->body);
         $this->assertStringContainsString('title="12"', $r->body);
@@ -144,5 +145,48 @@ final class StateTest extends TestCase
         $this->assertStringContainsString('<b>CART</b>', $r->body);
         $this->assertStringContainsString('data-v="0"', $r->body);
         $this->assertStringContainsString('title="42"', $r->body);
+    }
+
+    #[Test]
+    public function dispatch_exception_clears_stale_queued_actions(): void
+    {
+        $store = null;
+        $handlerRan = [];
+        $boom = function (array $s, mixed $a) use (&$store, &$handlerRan) {
+            $handlerRan[] = $a;
+            if ($a === 'boom') {
+                $store->dispatch('stale'); // queued but never processed
+                throw new \RuntimeException('handler failed');
+            }
+            return $a === 'inc' ? ['n' => $s['n'] + 1] : $s;
+        };
+        $store = new Store(['n' => 0], [$boom]);
+        try {
+            $store->dispatch('boom');
+            $this->fail('expected RuntimeException');
+        } catch (\RuntimeException) {
+        }
+        $this->assertSame(['boom'], $handlerRan);
+        // the stale 'stale' action must not leak into the next dispatch
+        $store->dispatch('inc');
+        $this->assertSame(['boom', 'inc'], $handlerRan);
+        $this->assertSame(1, $store->getState()['n']);
+    }
+
+    #[Test]
+    public function nested_dispatch_drains_null_and_later_actions_in_order(): void
+    {
+        $seen = [];
+        $handler = function (array $s, mixed $a) use (&$store, &$seen) {
+            $seen[] = $a;
+            if ($a === 'start') {
+                $store->dispatch(null);
+                $store->dispatch('after');
+            }
+            return $s;
+        };
+        $store = new Store(['n' => 0], [$handler]);
+        $store->dispatch('start');
+        $this->assertSame(['start', null, 'after'], $seen);
     }
 }

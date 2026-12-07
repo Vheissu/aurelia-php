@@ -2867,4 +2867,20 @@ final class RouteRecognizerTest extends TestCase
             ['*1', '*2'],
         ];
     }
+
+    #[Test]
+    public function recognize_cache_is_bounded(): void
+    {
+        $sut = new RouteRecognizer();
+        $sut->add(['path' => 'a/:x', 'handler' => null]);
+        // >512 distinct dynamic paths: every miss is cached, so an
+        // unbounded cache would grow past 512 entries
+        for ($i = 0; $i < 600; $i++) {
+            $result = $sut->recognize("a/{$i}");
+            $this->assertNotNull($result);
+            $this->assertSame(['x' => (string) $i], $result[0]->params);
+        }
+        $cache = new \ReflectionProperty(RouteRecognizer::class, 'cache');
+        $this->assertLessThanOrEqual(512, count($cache->getValue($sut)));
+    }
 }

@@ -24,7 +24,6 @@ final class RouteRecognizer
     private array $cache = [];
 
     /** @var array<string, Endpoint<T>> */
-    /** @var array<string, Endpoint<T>> */
     private array $endpointLookup = [];
 
     public function __construct()
@@ -164,7 +163,7 @@ final class RouteRecognizer
                 return $this->cache[$path][0] ?? null;
             }
             $result = $this->doRecognize($path, $this->rootState);
-            $this->cache[$path] = $result;
+            $this->cacheSet($path, $result);
             return $result !== null ? $result[0] : null;
         }
 
@@ -196,9 +195,22 @@ final class RouteRecognizer
         if (count($routes) > 1 && $routes[0]->path === '') {
             $routes = array_slice($routes, 1);
         }
-        $this->cache[$combinedPath] = [array_merge($relativeTo, $routes), $relativeResult[1]];
+        $this->cacheSet($combinedPath, [array_merge($relativeTo, $routes), $relativeResult[1]]);
 
         return $routes;
+    }
+
+    /**
+     * Bound the recognize cache — long-running workers must not grow it unboundedly.
+     *
+     * @param array{list<RecognizedRoute<T>>, State<T>}|null $value
+     */
+    private function cacheSet(string $key, ?array $value): void
+    {
+        if (count($this->cache) >= 512) {
+            $this->cache = [];
+        }
+        $this->cache[$key] = $value;
     }
 
     private static function combinePaths(string $parentPath, string $childPath): string
@@ -252,7 +264,6 @@ final class RouteRecognizer
     /**
      * @return Endpoint<T>|null
      */
-    /** @return Endpoint<T>|null */
     public function getEndpoint(string $path): ?Endpoint
     {
         return $this->endpointLookup[$path] ?? null;

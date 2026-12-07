@@ -40,6 +40,32 @@ final class FromStateLifecycleHooks
                 ? $container->get(Store::class)
                 : $container->get(StoreRegistry::class)->getStore($storeName);
             $vm->{$name} = $getValue($store->getState());
+            // keep the property live for the rest of the request —
+            // dispatches from later hooks (binding, render-time
+            // loading) must reach the view before it renders
+            $store->subscribe(new FromStateUpdater($vm, $name, $getValue));
         }
+    }
+}
+
+/**
+ * Per-property state subscription: rewrites `vm->name` on every state
+ * change. `Store::subscribe` dedupes by identity, so one instance per
+ * property per VM is correct; the request-scoped store drops it with
+ * the request.
+ */
+final class FromStateUpdater
+{
+    /** @param \Closure(mixed): mixed $getValue */
+    public function __construct(
+        private readonly object $vm,
+        private readonly string $name,
+        private readonly \Closure $getValue,
+    ) {
+    }
+
+    public function handleStateChange(mixed $state, mixed $prevState): void
+    {
+        $this->vm->{$this->name} = ($this->getValue)($state);
     }
 }

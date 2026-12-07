@@ -727,4 +727,19 @@ class ExpressionParserTest extends TestCase
         }
         $this->fail("Expected {$code->name} for '{$expr}'");
     }
+
+    #[Test]
+    public function parse_cache_is_keyed_by_expression_type(): void
+    {
+        $parser = new ExpressionParser();
+        $prop = $parser->parse('user.name', ExpressionType::IsProperty);
+        $fn = $parser->parse('user.name', ExpressionType::IsFunction);
+        // same string under two types must not collide on the shared
+        // expression cache — the second parse must not reuse the first AST
+        $this->assertNotSame($prop, $fn);
+        $this->assertInstanceOf(AccessMemberExpression::class, $prop);
+        $this->assertInstanceOf(AccessMemberExpression::class, $fn);
+        $this->assertSame('user.name', $prop->sourceText);
+        $this->assertSame('user.name', $fn->sourceText);
+    }
 }

@@ -72,7 +72,10 @@ final class ExpressionParser
                     }
                     throw ParserException::create(ParseError::InvalidEmpty);
                 }
-                $parsed = $this->expressionLookup[$expression] ??= Parser::parseExpression($expression, $type);
+                // the same source text parses differently per type —
+                // the cache key must include it
+                $cacheKey = $type->value . "\0" . $expression;
+                $parsed = $this->expressionLookup[$cacheKey] ??= Parser::parseExpression($expression, $type);
                 $parsed->sourceText = $expression;
                 return $parsed;
         }

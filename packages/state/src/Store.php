@@ -28,7 +28,7 @@ final class Store
      * @param list<\Closure> $handlers
      */
     public function __construct(
-        private readonly mixed $initialState,
+        mixed $initialState,
         array $handlers = [],
         public readonly ?string $name = null,
     ) {
@@ -65,7 +65,14 @@ final class Store
         $this->dispatching = true;
         try {
             $this->processAction($action);
+            // drain iteratively: `null` actions are real queued work,
+            // and a throwing handler must not strand the queue
+            while ($this->dispatchQueue !== []) {
+                $next = array_shift($this->dispatchQueue);
+                $this->processAction($next);
+            }
         } finally {
+            $this->dispatchQueue = [];
             $this->dispatching = false;
         }
     }
@@ -76,18 +83,12 @@ final class Store
         foreach ($this->handlers as $handler) {
             $state = $handler($state, $action);
         }
-        {
-            $prev = $this->state;
-            $this->state = $state;
-            foreach ($this->subscribers as $sub) {
-                if (method_exists($sub, 'handleStateChange')) {
-                    $sub->handleStateChange($state, $prev);
-                }
+        $prev = $this->state;
+        $this->state = $state;
+        foreach ($this->subscribers as $sub) {
+            if (method_exists($sub, 'handleStateChange')) {
+                $sub->handleStateChange($state, $prev);
             }
-        }
-        $next = array_shift($this->dispatchQueue);
-        if ($next !== null) {
-            $this->processAction($next);
         }
     }
 }
